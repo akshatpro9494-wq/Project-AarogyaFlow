@@ -1,0 +1,6 @@
+{
+  "name": "AarogyaFlow — Jabalpur Healthcare Coordination",
+  "description": "The right doctor, at the right hospital, at the right time. Real-world Jabalpur healthcare directory, dynamic queue management, emergency navigation, and hospital congestion forecasting.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

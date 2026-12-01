@@ -1,0 +1,200 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated AarogyaFlow user profile and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 256 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["patient", "doctor", "hospital_admin", "platform_admin", "doctor_applicant", "hospital_admin_applicant"] },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "locality": { "type": "string", "maxLength": 120 },
+        "ageYears": { "type": "integer" },
+        "accessibilityNeeds": { "type": "string", "maxLength": 200 },
+        "hospitalId": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "language", "createdAt", "updatedAt"]
+    },
+    "FamilyMember": {
+      "title": "FamilyMember",
+      "description": "Dependent family profile managed by an authenticated patient or caregiver.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "relationship": { "type": "string", "enum": ["child", "parent", "spouse", "elderly_dependant", "other"] },
+        "ageYears": { "type": "integer" },
+        "guardianConsent": { "type": "boolean" },
+        "accessibilityNeeds": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "fullName", "relationship", "ageYears", "guardianConsent", "createdAt"]
+    },
+    "DoctorVerification": {
+      "title": "DoctorVerification",
+      "description": "Doctor onboarding and credential verification submission.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "qualifications": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "registrationNumber": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "issuingCouncil": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "specialisation": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "hospitalAffiliation": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "experienceYears": { "type": "integer" },
+        "consultationSchedule": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "certificateFileName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "certificateMimeType": { "type": "string", "enum": ["application/pdf", "image/jpeg", "image/png"] },
+        "certificateSizeBytes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["incomplete", "submitted", "under_review", "verified", "rejected", "suspended"] },
+        "reviewerNotes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "qualifications", "registrationNumber", "issuingCouncil", "specialisation", "hospitalAffiliation", "experienceYears", "status", "createdAt", "updatedAt"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "description": "Patient appointment and queue coordination record.",
+      "type": "object",
+      "properties": {
+        "patientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doctorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doctorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hospitalId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientToken": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "slotLabel": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["requested", "confirmed", "rescheduled", "checked_in", "waiting", "called", "in_consultation", "completed", "cancelled", "no_show"] },
+        "urgencyLevel": { "type": "string", "enum": ["routine", "priority_vulnerable", "staff_urgent", "emergency_bypass"] },
+        "urgencyConfirmedByStaff": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["patientUid", "doctorUid", "doctorId", "hospitalId", "patientToken", "department", "slotLabel", "status", "urgencyLevel", "urgencyConfirmedByStaff", "createdAt", "updatedAt"]
+    },
+    "PublicQueueEntry": {
+      "title": "PublicQueueEntry",
+      "description": "Anonymized live queue display entry without patient PII.",
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "doctorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doctorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hospitalId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "department": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "queueStatus": { "type": "string", "enum": ["checked_in", "waiting", "called", "in_consultation", "completed"] },
+        "position": { "type": "integer" },
+        "estimatedWaitMin": { "type": "integer" },
+        "estimatedWaitMax": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["token", "doctorId", "doctorUid", "hospitalId", "department", "queueStatus", "position", "estimatedWaitMin", "estimatedWaitMax", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Authorized appointment-linked communication thread between patient and doctor.",
+      "type": "object",
+      "properties": {
+        "appointmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doctorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["active", "archived", "reported", "blocked"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appointmentId", "patientUid", "doctorUid", "status", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Single message inside an authorized appointment conversation.",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "translatedText": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "text", "language", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Verified patient review tied to a single completed appointment.",
+      "type": "object",
+      "properties": {
+        "appointmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "patientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "doctorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hospitalId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "communication": { "type": "integer" },
+        "professionalism": { "type": "integer" },
+        "punctuality": { "type": "integer" },
+        "experience": { "type": "integer" },
+        "overall": { "type": "integer" },
+        "comment": { "type": "string", "maxLength": 600 },
+        "reported": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appointmentId", "patientUid", "doctorId", "hospitalId", "communication", "professionalism", "punctuality", "experience", "overall", "reported", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable operational and verification audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetType": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorUid", "action", "targetType", "targetId", "reason", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Authenticated user profile and role metadata."
+    },
+    "/users/{userId}/family/{memberId}": {
+      "schema": { "$ref": "#/entities/FamilyMember" },
+      "description": "Family dependant profiles owned by the user."
+    },
+    "/doctorVerifications/{verificationId}": {
+      "schema": { "$ref": "#/entities/DoctorVerification" },
+      "description": "Doctor registration and credential verification requests."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Appointment records linking patient, doctor, and hospital."
+    },
+    "/publicQueue/{entryId}": {
+      "schema": { "$ref": "#/entities/PublicQueueEntry" },
+      "description": "Anonymized live queue status entries using digital tokens."
+    },
+    "/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Appointment-linked communication threads."
+    },
+    "/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Messages belonging to an authorized conversation."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "Verified patient reviews for completed appointments."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail for priority overrides and verifications."
+    }
+  }
+}
