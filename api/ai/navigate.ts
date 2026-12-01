@@ -1,11 +1,11 @@
-import { handleAiNavigate } from '../../src/server/apiHandlers';
+import { handleAiNavigate } from '../../src/server/apiHandlers.js';
 import {
   getClientIp,
   readJsonBody,
   sendApiResult,
-  VercelRequestLike,
-  VercelResponseLike,
-} from '../../src/server/vercelAdapter';
+  type VercelRequestLike,
+  type VercelResponseLike,
+} from '../../src/server/vercelAdapter.js';
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   if (req.method !== 'POST') {

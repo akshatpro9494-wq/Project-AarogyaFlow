@@ -1,5 +1,5 @@
-import { handleHealth } from '../src/server/apiHandlers';
-import { sendApiResult, VercelRequestLike, VercelResponseLike } from '../src/server/vercelAdapter';
+import { handleHealth } from '../src/server/apiHandlers.js';
+import { sendApiResult, type VercelRequestLike, type VercelResponseLike } from '../src/server/vercelAdapter.js';
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   if (req.method !== 'GET') {
