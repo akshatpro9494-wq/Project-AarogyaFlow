@@ -9,7 +9,7 @@ import {
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   if (req.method !== 'POST') {
-    sendApiResult(res, { status: 405, body: { error: 'Method not allowed' } });
+    sendApiResult(res, { status: 405, headers: { Allow: 'POST' }, body: { error: 'Method not allowed' } });
     return;
   }
   try {

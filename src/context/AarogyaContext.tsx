@@ -65,6 +65,14 @@ interface DemoState {
   familyMembers: FamilyMember[];
 }
 
+function readPreference(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function writePreference(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* Preferences remain in memory. */ }
+}
+
 const DEMO_STORAGE_KEY = 'aarogyaflow_demo_state_v2';
 const DEMO_CHANNEL_NAME = 'aarogyaflow_demo_sync_v1';
 
@@ -284,11 +292,11 @@ export function AarogyaProvider({ children }: { children: React.ReactNode }) {
   const [liveVerifications, setLiveVerifications] = useState<DoctorVerificationSubmission[]>([]);
 
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const saved = localStorage.getItem('af_theme');
+    const saved = readPreference('af_theme');
     return saved === 'dark' ? 'dark' : 'light';
   });
   const [language, setLanguage] = useState<LanguageCode>(() =>
-    localStorage.getItem('af_lang') === 'hi' ? 'hi' : 'en'
+    readPreference('af_lang') === 'hi' ? 'hi' : 'en'
   );
   const [largeText, setLargeText] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -303,11 +311,11 @@ export function AarogyaProvider({ children }: { children: React.ReactNode }) {
     const root = document.documentElement;
     if (theme === 'dark') root.classList.add('dark');
     else root.classList.remove('dark');
-    localStorage.setItem('af_theme', theme);
+    writePreference('af_theme', theme);
   }, [theme]);
 
   useEffect(() => {
-    localStorage.setItem('af_lang', language);
+    writePreference('af_lang', language);
   }, [language]);
 
   useEffect(() => {
@@ -439,7 +447,7 @@ export function AarogyaProvider({ children }: { children: React.ReactNode }) {
         });
         setFirestoreFamily(items);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, `users/${firebaseUser.uid}/family`)
+      (err) => { setFirestoreFamily([]); console.warn('Family listener unavailable:', err.code); }
     );
     return () => unsub();
   }, [firebaseUser]);
