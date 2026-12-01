@@ -1,5 +1,19 @@
 export type DataCategory = 'source-verified' | 'live' | 'demonstration' | 'unavailable';
 
+export type FieldVerificationStatus =
+  | 'verified'
+  | 'partially_verified'
+  | 'unverified'
+  | 'unavailable';
+
+export interface FieldVerificationMap {
+  name: FieldVerificationStatus;
+  affiliationOrAddress: FieldVerificationStatus;
+  qualificationsOrServices: FieldVerificationStatus;
+  contact: FieldVerificationStatus;
+  profileOrWebsite: FieldVerificationStatus;
+}
+
 export type UserRole =
   | 'patient'
   | 'doctor'
@@ -106,6 +120,9 @@ export interface HospitalRecord {
   participatingOnPlatform: boolean;
   sourceUrl: string;
   lastVerifiedDate: string;
+  recordVerificationStatus?: FieldVerificationStatus;
+  fieldVerification?: FieldVerificationMap;
+  verificationNotes?: string;
   // Operational fields only present for 'live' or 'demonstration' hospitals
   activeDoctorsCount?: number | null;
   registrationCountersOpen?: number | null;
@@ -132,6 +149,9 @@ export interface DoctorRecord {
   participationTier: DoctorParticipationTier;
   verificationStatus: VerificationStatus;
   operationalState: DoctorOperationalState;
+  recordVerificationStatus?: FieldVerificationStatus;
+  fieldVerification?: FieldVerificationMap;
+  verificationNotes?: string;
   // Operational fields (null for non-participating public listings)
   ratingAverage: number | null;
   ratingCount: number;
@@ -240,6 +260,11 @@ export interface ReviewRecord {
   dataCategory: 'live' | 'demonstration';
 }
 
+export type OnboardingRequestedRole =
+  | 'patient'
+  | 'doctor_applicant'
+  | 'hospital_admin_applicant';
+
 export interface DoctorVerificationSubmission {
   id: string;
   uid: string;
@@ -254,6 +279,7 @@ export interface DoctorVerificationSubmission {
   certificateFileName: string;
   certificateMimeType: 'application/pdf' | 'image/jpeg' | 'image/png';
   certificateSizeBytes: number;
+  hasLocalAttachment?: boolean;
   status: VerificationStatus;
   reviewerNotes?: string;
   submittedAtIso: string;

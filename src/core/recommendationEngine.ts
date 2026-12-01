@@ -46,7 +46,17 @@ export function computeBayesianRating(
   priorMean: number = 3.8,
   priorWeight: number = 10
 ): number | null {
-  if (avgRating === null || reviewCount <= 0) return null;
+  if (
+    avgRating === null ||
+    !Number.isFinite(avgRating) ||
+    !Number.isFinite(reviewCount) ||
+    reviewCount <= 0 ||
+    !Number.isFinite(priorMean) ||
+    !Number.isFinite(priorWeight) ||
+    priorWeight < 0
+  ) {
+    return null;
+  }
   const damped = (reviewCount * avgRating + priorWeight * priorMean) / (reviewCount + priorWeight);
   return Number(damped.toFixed(2));
 }
@@ -57,8 +67,10 @@ export function isAvailabilityStale(
   thresholdMinutes: number = 60
 ): boolean {
   if (!lastUpdatedIso) return true;
-  const ageMin = (nowMs - Date.parse(lastUpdatedIso)) / 60_000;
-  return Number.isNaN(ageMin) || ageMin > thresholdMinutes;
+  const safeNow = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const safeThreshold = Number.isFinite(thresholdMinutes) && thresholdMinutes >= 0 ? thresholdMinutes : 60;
+  const ageMin = (safeNow - Date.parse(lastUpdatedIso)) / 60_000;
+  return !Number.isFinite(ageMin) || ageMin > safeThreshold;
 }
 
 /**
@@ -98,12 +110,16 @@ export function rankBookableDoctors(
   weights: RecommendationWeights = DEFAULT_RECOMMENDATION_WEIGHTS,
   nowMs: number = Date.now()
 ): ScoredDoctorRecommendation[] {
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
   const eligible = doctors.filter((d) => isDoctorEligibleForBooking(d, prefs));
-  const threshold = prefs.freshnessThresholdMinutes ?? 60;
+  const threshold =
+    prefs.freshnessThresholdMinutes !== undefined && Number.isFinite(prefs.freshnessThresholdMinutes)
+      ? Math.max(0, prefs.freshnessThresholdMinutes)
+      : 60;
 
   return eligible
     .map((doctor) => {
-      const stale = isAvailabilityStale(doctor.lastUpdatedIso, nowMs, threshold);
+      const stale = isAvailabilityStale(doctor.lastUpdatedIso, safeNowMs, threshold);
 
       // 1. Availability & Wait (0..100)
       let availabilityScore = 50;
@@ -113,8 +129,11 @@ export function rankBookableDoctors(
       else if (doctor.operationalState === 'on_break') availabilityScore = 45;
 
       const waitMin =
-        doctor.patientsWaitingCount !== null && doctor.avgConsultationMinutes !== null
-          ? doctor.patientsWaitingCount * doctor.avgConsultationMinutes
+        doctor.patientsWaitingCount !== null &&
+        doctor.avgConsultationMinutes !== null &&
+        Number.isFinite(doctor.patientsWaitingCount) &&
+        Number.isFinite(doctor.avgConsultationMinutes)
+          ? Math.max(0, doctor.patientsWaitingCount) * Math.max(1, doctor.avgConsultationMinutes)
           : null;
       if (waitMin !== null) {
         const waitPenalty = Math.min(45, waitMin * 0.85);
@@ -137,12 +156,13 @@ export function rankBookableDoctors(
 
       // 4. Cost & Preference suitability (0..100)
       let costScore = 70;
-      if (doctor.consultationFeeInr !== null) {
-        if (prefs.maxFeeInr && doctor.consultationFeeInr > prefs.maxFeeInr) {
+      if (doctor.consultationFeeInr !== null && Number.isFinite(doctor.consultationFeeInr)) {
+        const fee = Math.max(0, doctor.consultationFeeInr);
+        if (prefs.maxFeeInr && Number.isFinite(prefs.maxFeeInr) && fee > prefs.maxFeeInr) {
           costScore = 25;
         } else {
           // Lower fee scores higher within reasonable band
-          costScore = Math.max(40, Math.min(100, 100 - Math.round(doctor.consultationFeeInr / 12)));
+          costScore = Math.max(40, Math.min(100, 100 - Math.round(fee / 12)));
         }
       }
 

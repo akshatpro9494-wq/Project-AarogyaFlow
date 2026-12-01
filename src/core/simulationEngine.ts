@@ -43,6 +43,8 @@ export interface SystemMetricsSummary {
   peakPhysicalWaitingRoom: number;
   avgPhysicalWaitingRoom: number;
   totalServed: number;
+  totalCompleted: number;
+  inConsultationAtEnd: number;
   remainingAtEnd: number;
   doctorUtilizationPct: number;
   registrationThroughputPerHour: number;
@@ -67,6 +69,32 @@ export interface SimulationResult {
   aarogya: SystemMetricsSummary;
   timeline: TimelineSample[];
   capacityWarning: string | null;
+}
+
+function clampFinite(value: number, fallback: number, min: number, max: number): number {
+  if (!Number.isFinite(value)) return fallback;
+  return Math.max(min, Math.min(max, value));
+}
+
+export function sanitizeSimulationParams(raw: SimulationParams): SimulationParams {
+  const d = DEFAULT_SIMULATION_PARAMS;
+  return {
+    seed: Math.floor(clampFinite(raw.seed, d.seed, 1, 999_999_999)),
+    horizonMinutes: Math.round(clampFinite(raw.horizonMinutes, d.horizonMinutes, 60, 720)),
+    patientArrivalsCount: Math.round(clampFinite(raw.patientArrivalsCount, d.patientArrivalsCount, 10, 600)),
+    numHospitals: Math.round(clampFinite(raw.numHospitals, d.numHospitals, 1, 10)),
+    numDoctors: Math.round(clampFinite(raw.numDoctors, d.numDoctors, 1, 30)),
+    registrationCounters: Math.round(clampFinite(raw.registrationCounters, d.registrationCounters, 1, 12)),
+    avgConsultMinutes: Math.round(clampFinite(raw.avgConsultMinutes, d.avgConsultMinutes, 4, 45)),
+    consultVariability: clampFinite(raw.consultVariability, d.consultVariability, 0, 0.8),
+    doctorAbsenceRate: clampFinite(raw.doctorAbsenceRate, d.doctorAbsenceRate, 0, 0.5),
+    emergencyInterruptions: Math.round(clampFinite(raw.emergencyInterruptions, d.emergencyInterruptions, 0, 20)),
+    cancellationRate: clampFinite(raw.cancellationRate, d.cancellationRate, 0, 0.5),
+    noShowRate: clampFinite(raw.noShowRate, d.noShowRate, 0, 0.5),
+    walkInPercentage: clampFinite(raw.walkInPercentage, d.walkInPercentage, 0, 100),
+    demandSurgeMultiplier: clampFinite(raw.demandSurgeMultiplier, d.demandSurgeMultiplier, 0.5, 3.0),
+    virtualQueueAdoptionPct: clampFinite(raw.virtualQueueAdoptionPct, d.virtualQueueAdoptionPct, 0, 100),
+  };
 }
 
 // Seeded PRNG (Mulberry32) for 100% reproducible comparisons
@@ -149,7 +177,8 @@ function generatePatients(params: SimulationParams): SimPatient[] {
  * Runs a fair, identical-demand discrete-event simulation comparing Baseline FIFO vs AarogyaFlow.
  * Never manipulates parameters to force a win; reports capacity shortages honestly.
  */
-export function runDiscreteEventSimulation(params: SimulationParams): SimulationResult {
+export function runDiscreteEventSimulation(rawParams: SimulationParams): SimulationResult {
+  const params = sanitizeSimulationParams(rawParams);
   const patients = generatePatients(params);
   const rng = createSeededRng(params.seed + 7919);
 
@@ -211,6 +240,8 @@ export function runDiscreteEventSimulation(params: SimulationParams): Simulation
     const perMinutePhysical: number[] = [];
     let nextIdx = 0;
     let served = 0;
+    let completed = 0;
+    let inConsultationAtEnd = 0;
 
     for (let t = 0; t < params.horizonMinutes; t++) {
       // Admit arrivals
@@ -273,6 +304,11 @@ export function runDiscreteEventSimulation(params: SimulationParams): Simulation
           docFreeAt[d] = consultEnd;
           docBusyMin[d] += Math.min(chosen.patient.consultDuration, params.horizonMinutes - t);
           served++;
+          if (consultEnd <= params.horizonMinutes) {
+            completed++;
+          } else {
+            inConsultationAtEnd++;
+          }
         }
       }
 
@@ -305,6 +341,8 @@ export function runDiscreteEventSimulation(params: SimulationParams): Simulation
         peakPhysicalWaitingRoom: Math.max(0, ...perMinutePhysical),
         avgPhysicalWaitingRoom: avg(perMinutePhysical),
         totalServed: served,
+        totalCompleted: completed,
+        inConsultationAtEnd,
         remainingAtEnd: waitingQueue.length,
         doctorUtilizationPct: utilization,
         registrationThroughputPerHour: Number(

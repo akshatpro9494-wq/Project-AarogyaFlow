@@ -93,9 +93,9 @@ export const VERIFIED_HOSPITALS: HospitalRecord[] = [
     classification: 'government',
     address: 'Badi Omti, Ganjipura Road / Town Hall Road, Civil Lines, Jabalpur, MP 482002',
     locality: 'Civil Lines',
-    phone: '0761-2621831',
+    phone: '0761-2621831 / 0761-2621650',
     emergencyPhone: '0761-2621831',
-    website: 'https://victoriahospitalsjabalpur.com',
+    website: 'https://www.victoriahospitalsjabalpur.com',
     departments: [
       'General Medicine', 'General Surgery', 'Paediatrics', 'Orthopaedics',
       'Ophthalmology', 'ENT', 'Dentistry', 'Diagnostics', 'Emergency Care',
@@ -182,7 +182,7 @@ export const VERIFIED_HOSPITALS: HospitalRecord[] = [
     locality: 'Khamaria',
     phone: '0761-2743606',
     emergencyPhone: null,
-    website: null,
+    website: 'https://khamariahospital.com',
     departments: ['General Medicine', 'Diagnostics'],
     facilities: ['Public District Utility Hospital Listing'],
     emergencyServicesPublished: false,
@@ -442,7 +442,7 @@ const RAW_PUBLIC_DOCTORS: RawPublicDoc[] = [
   { id: 'pub_doc_01', fullName: 'Dr. K. Siva Sree', qualifications: 'Medical Oncologist', specialisation: 'Oncology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_02', fullName: 'Dr. Shreyas Reddy', qualifications: 'Consultant Radiation Oncologist', specialisation: 'Oncology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_03', fullName: 'Dr. P. Karunakar Reddy', qualifications: 'Consultant Surgical Oncologist', specialisation: 'Oncology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
-  { id: 'pub_doc_04', fullName: 'Dr. Biswa Prakash Patri', qualifications: 'Clinical Haematologist & BMT Specialist', specialisation: 'Oncology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
+  { id: 'pub_doc_04', fullName: 'Dr. Biswa Prakash Patri', qualifications: 'DM (Clinical Haematology), BMT Specialist', specialisation: 'Oncology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_05', fullName: 'Dr. Suresh Babu Vallepu', qualifications: 'Neurology & Neuro-Trauma Specialist', specialisation: 'Neurology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_06', fullName: 'Dr. Vijayendra Reddy Chinta', qualifications: 'Consultant, Neurology', specialisation: 'Neurology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_07', fullName: 'Dr. Adam Teja', qualifications: 'Orthopaedics & Robotic Joint Replacement', specialisation: 'Orthopaedics', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
@@ -452,8 +452,8 @@ const RAW_PUBLIC_DOCTORS: RawPublicDoc[] = [
   { id: 'pub_doc_11', fullName: 'Dr. Qayoom Yousuf', qualifications: 'Consultant, Interventional Cardiology', specialisation: 'Cardiology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_12', fullName: 'Dr. Shivangini Gupta', qualifications: 'Pediatric Nephrologist', specialisation: 'Paediatrics', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
   { id: 'pub_doc_13', fullName: 'Dr. Arun Iyer', qualifications: 'DM Gastroenterology', specialisation: 'Gastroenterology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
-  { id: 'pub_doc_14', fullName: 'Dr. Jayaram K', qualifications: 'Gastroenterology & Hepatology', specialisation: 'Gastroenterology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
-  { id: 'pub_doc_15', fullName: 'Dr. Rajesh Laxman Rao Sherke', qualifications: 'Senior Consultant Nephrologist', specialisation: 'Nephrology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
+  { id: 'pub_doc_14', fullName: 'Dr. Jayaram K', qualifications: 'MBBS, MD (General Medicine), DM (Gastroenterology)', specialisation: 'Gastroenterology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
+  { id: 'pub_doc_15', fullName: 'Dr. Rajesh Laxman Rao Sherke', qualifications: 'MBBS, MD (General Medicine), DM (Nephrology), DNB (Nephrology)', specialisation: 'Nephrology', hospitalId: 'hosp_apollo', consultationInfo: 'Contact Apollo JBP (+91 8031320388)', profileUrl: 'https://www.apollojbphospitals.com', sourceUrl: 'https://www.apollojbphospitals.com/doctors' },
 
   // Shalby Hospital Jabalpur (11)
   { id: 'pub_doc_16', fullName: 'Dr. Ashish Tiwari', qualifications: 'Consultant, Interventional Cardiology', specialisation: 'Cardiology', hospitalId: 'hosp_shalby', consultationInfo: 'Contact Shalby (+91 9575801200)', profileUrl: 'https://www.shalby.org', sourceUrl: 'https://www.shalby.org' },
@@ -474,7 +474,7 @@ const RAW_PUBLIC_DOCTORS: RawPublicDoc[] = [
   { id: 'pub_doc_29', fullName: 'Dr. Sunil Kumar Gulhati', qualifications: 'MBBS, M.D. (General Medicine)', specialisation: 'General Medicine', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
   { id: 'pub_doc_30', fullName: 'Dr. Manoj Jain', qualifications: 'M.D. (Medical Oncology / Medicine)', specialisation: 'Oncology', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
   { id: 'pub_doc_31', fullName: 'Dr. Sheetal Rajpoot', qualifications: 'M.S. (Surgery)', specialisation: 'General Surgery', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
-  { id: 'pub_doc_32', fullName: 'Dr. Dileep Tiwari', qualifications: 'DNB (Cardiology), FNB (Interventional Cardiology)', specialisation: 'Cardiology', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
+  { id: 'pub_doc_32', fullName: 'Dr. Dileep Tiwari', qualifications: 'MBBS, MD, DNB (Cardiology), FNB (Interventional Cardiology)', specialisation: 'Cardiology', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
   { id: 'pub_doc_33', fullName: 'Dr. Rahul Chaturvedi', qualifications: 'MBBS, DLO (ENT & Head/Neck Surgeon)', specialisation: 'ENT', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
   { id: 'pub_doc_34', fullName: 'Dr. G.L. Chattri', qualifications: 'MBBS, M.D. (Paediatrics & Neonatology)', specialisation: 'Paediatrics', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
   { id: 'pub_doc_35', fullName: 'Dr. Mayank Choubey', qualifications: 'Internal Medicine', specialisation: 'General Medicine', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
@@ -482,8 +482,8 @@ const RAW_PUBLIC_DOCTORS: RawPublicDoc[] = [
   { id: 'pub_doc_37', fullName: 'Dr. Ruby Gupta', qualifications: 'Dentistry & Dental Surgery', specialisation: 'Dentistry', hospitalId: 'hosp_metroprime', consultationInfo: 'Contact Metroprime (0761-4062000)', profileUrl: 'https://metroprimehospital.com', sourceUrl: 'https://metroprimehospital.com' },
 
   // NSCB Medical College (7)
-  { id: 'pub_doc_38', fullName: 'Prof. Dr. Navneet Saxena', qualifications: 'Dean & Senior Faculty', specialisation: 'General Medicine', hospitalId: 'hosp_nscbmc', consultationInfo: 'NSCBMC OPD / Admin (0761-2370951)', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
-  { id: 'pub_doc_39', fullName: 'Prof. Dr. Arvind Sharma', qualifications: 'Hospital Superintendent & Professor', specialisation: 'General Medicine', hospitalId: 'hosp_nscbmc', consultationInfo: 'Main Hospital OPD (0761-2675647)', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
+  { id: 'pub_doc_38', fullName: 'Prof. Dr. Navneet Saxena', qualifications: 'MS (Ophthalmology), Dean & Professor', specialisation: 'Ophthalmology', hospitalId: 'hosp_nscbmc', consultationInfo: 'NSCBMC OPD / Admin (0761-2370951)', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
+  { id: 'pub_doc_39', fullName: 'Prof. Dr. Arvind Sharma', qualifications: 'Joint Director & Hospital Superintendent, NSCBMC', specialisation: 'General Medicine', hospitalId: 'hosp_nscbmc', consultationInfo: 'Main Hospital OPD (0761-2675647)', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
   { id: 'pub_doc_40', fullName: 'Dr. Laxmi Singotia', qualifications: 'Superintendent, State Cancer Hospital', specialisation: 'Oncology', hospitalId: 'hosp_nscbmc', consultationInfo: 'Cancer Hospital OPD (0761-2672918)', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
   { id: 'pub_doc_41', fullName: 'Dr. Vikas Ashok Mishra', qualifications: 'DM Cardiology, FACC, FSCAI (Prof & HOD)', specialisation: 'Cardiology', hospitalId: 'hosp_nscbmc', consultationInfo: 'Super Specialty Hospital OPD', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
   { id: 'pub_doc_42', fullName: 'Prof. Dr. Mohammed Suhel Siddiqui', qualifications: 'DM Cardiology, FACC (Professor)', specialisation: 'Cardiology', hospitalId: 'hosp_nscbmc', consultationInfo: 'Super Specialty Hospital OPD', profileUrl: 'https://www.nscbmc.ac.in', sourceUrl: 'https://www.nscbmc.ac.in' },
@@ -500,23 +500,23 @@ const RAW_PUBLIC_DOCTORS: RawPublicDoc[] = [
   { id: 'pub_doc_51', fullName: 'Dr. Ajay Seth', qualifications: 'Orthopaedic Surgery', specialisation: 'Orthopaedics', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
   { id: 'pub_doc_52', fullName: 'Dr. Jatin Dhirawani', qualifications: 'Orthopaedic Surgery', specialisation: 'Orthopaedics', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
   { id: 'pub_doc_53', fullName: 'Dr. Rajeev Nayak', qualifications: 'Neurology Consultant', specialisation: 'Neurology', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
-  { id: 'pub_doc_54', fullName: 'Dr. Alok Agarwal', qualifications: 'Neurology Consultant', specialisation: 'Neurology', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
-  { id: 'pub_doc_55', fullName: 'Dr. Yatin Kher', qualifications: 'Neurology Consultant', specialisation: 'Neurology', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
+  { id: 'pub_doc_54', fullName: 'Dr. Alok Agarwal', qualifications: 'Neurology & Spine Surgery Consultant', specialisation: 'Neurology', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
+  { id: 'pub_doc_55', fullName: 'Dr. Yatin Kher', qualifications: 'MCh (Neurosurgery), Consultant', specialisation: 'Neurosurgery', hospitalId: 'hosp_jhrc', consultationInfo: 'JHRC Desk (0761-4026000)', profileUrl: 'https://jabalpurhospital.com', sourceUrl: 'https://jabalpurhospital.com' },
   { id: 'pub_doc_56', fullName: 'Dr. Janmejay Jamdar', qualifications: 'MCh Neurosurgeon & Spine Specialist', specialisation: 'Neurosurgery', hospitalId: 'hosp_jamdar', consultationInfo: 'Triveni / JHRC (0761-3500283)', profileUrl: 'https://thcjbp.com', sourceUrl: 'https://jabalpurhospital.com' },
 
   // Marble City Hospital (6)
   { id: 'pub_doc_57', fullName: 'Dr. Sanjay Nagraj', qualifications: 'MS Orthopedics (Joint Replacement & Trauma)', specialisation: 'Orthopaedics', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
-  { id: 'pub_doc_58', fullName: 'Dr. Ambuj Kumar Soni', qualifications: 'Medicine & Critical Care', specialisation: 'General Medicine', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
-  { id: 'pub_doc_59', fullName: 'Dr. Rajesh Nandwani', qualifications: 'Medicine & Critical Care', specialisation: 'General Medicine', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
-  { id: 'pub_doc_60', fullName: 'Dr. Sneha Khare', qualifications: 'Ophthalmology', specialisation: 'Ophthalmology', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
-  { id: 'pub_doc_61', fullName: 'Dr. Atul Kumar Patel', qualifications: 'General Surgery', specialisation: 'General Surgery', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
+  { id: 'pub_doc_58', fullName: 'Dr. Ambuj Kumar Soni', qualifications: 'MBBS, MD (Medicine), Fellowship in Critical Cardiology', specialisation: 'General Medicine', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
+  { id: 'pub_doc_59', fullName: 'Dr. Rajesh Nandwani', qualifications: 'MBBS, MD (Medicine), Fellowship in Critical Cardiology', specialisation: 'General Medicine', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
+  { id: 'pub_doc_60', fullName: 'Dr. Sneha Khare', qualifications: 'MBBS, MS (Ophthalmology), Fellowship in SICS & Phacoemulsification', specialisation: 'Ophthalmology', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
+  { id: 'pub_doc_61', fullName: 'Dr. Atul Kumar Patel', qualifications: 'MBBS, MS (General Surgery), FMAS, DMAS, FIAGES', specialisation: 'General Surgery', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
   { id: 'pub_doc_62', fullName: 'Dr. Akash Seth', qualifications: 'Physiotherapy & Rehabilitation', specialisation: 'Physiotherapy', hospitalId: 'hosp_marble_city', consultationInfo: 'MCHRC (0761-2450530)', profileUrl: 'https://marblecityhospital.co', sourceUrl: 'https://marblecityhospital.co' },
 
   // Anant, Bhandari, Jamdar, Elgin (13)
   { id: 'pub_doc_63', fullName: 'Dr. B. K. Pansey', qualifications: 'Neurosurgery & Spine Care', specialisation: 'Neurosurgery', hospitalId: 'hosp_anant', consultationInfo: 'Anant Institute (074007 79494)', profileUrl: 'https://ananthospital.com', sourceUrl: 'https://ananthospital.com' },
   { id: 'pub_doc_64', fullName: 'Dr. Nachiket Pansey', qualifications: 'Orthopaedics & Spine Surgery', specialisation: 'Orthopaedics', hospitalId: 'hosp_anant', consultationInfo: 'Anant Institute (074007 79494)', profileUrl: 'https://ananthospital.com', sourceUrl: 'https://ananthospital.com' },
   { id: 'pub_doc_65', fullName: 'Dr. R. K. Pathak', qualifications: 'ENT Specialist', specialisation: 'ENT', hospitalId: 'hosp_anant', consultationInfo: 'Anant Institute (074007 79494)', profileUrl: 'https://ananthospital.com', sourceUrl: 'https://ananthospital.com' },
-  { id: 'pub_doc_66', fullName: 'Dr. Vijay Prihar', qualifications: 'Neurosurgery', specialisation: 'Neurosurgery', hospitalId: 'hosp_anant', consultationInfo: 'Anant Institute (074007 79494)', profileUrl: 'https://ananthospital.com', sourceUrl: 'https://ananthospital.com' },
+  { id: 'pub_doc_66', fullName: 'Dr. Vijay Prihar', qualifications: 'MCh (Neurosurgery), Consultant', specialisation: 'Neurosurgery', hospitalId: 'hosp_anant', consultationInfo: 'Anant Institute (074007 79494)', profileUrl: 'https://ananthospital.com', sourceUrl: 'https://ananthospital.com' },
   { id: 'pub_doc_67', fullName: 'Dr. Raghuveer Patel', qualifications: 'Cardiology', specialisation: 'Cardiology', hospitalId: 'hosp_anant', consultationInfo: 'Anant Institute (074007 79494)', profileUrl: 'https://ananthospital.com', sourceUrl: 'https://ananthospital.com' },
   { id: 'pub_doc_68', fullName: 'Dr. Rohit Bhandari', qualifications: 'Orthopaedics (Knee & Hip Replacement)', specialisation: 'Orthopaedics', hospitalId: 'hosp_bhandari', consultationInfo: 'Bhandari Hospital (0761-2403333)', profileUrl: 'https://drrohitbhandari.com', sourceUrl: 'https://drrohitbhandari.com' },
   { id: 'pub_doc_69', fullName: 'Dr. Ajay Bhandari', qualifications: 'General Medicine & Cardiology', specialisation: 'General Medicine', hospitalId: 'hosp_bhandari', consultationInfo: 'Bhandari Hospital (0761-2403333)', profileUrl: 'https://drrohitbhandari.com', sourceUrl: 'https://drrohitbhandari.com' },
@@ -528,10 +528,53 @@ const RAW_PUBLIC_DOCTORS: RawPublicDoc[] = [
   { id: 'pub_doc_75', fullName: 'Dr. Reenu Roy', qualifications: 'Pathology & Laboratory Medicine', specialisation: 'Diagnostics', hospitalId: 'hosp_elgin', consultationInfo: 'Elgin Hospital Lab (0761-2625622)', profileUrl: 'https://elginhospital.com', sourceUrl: 'https://elginhospital.com' },
 ];
 
+const PARTIALLY_VERIFIED_HOSPITAL_IDS = new Set([
+  'hosp_cantt',
+  'hosp_khamaria',
+  'hosp_anant',
+  'hosp_bhandari',
+  'hosp_national',
+  'hosp_jamdar',
+  'hosp_hindustan',
+]);
+
+for (const h of VERIFIED_HOSPITALS) {
+  const isPartial = PARTIALLY_VERIFIED_HOSPITAL_IDS.has(h.id);
+  h.recordVerificationStatus = isPartial ? 'partially_verified' : 'verified';
+  h.fieldVerification = {
+    name: 'verified',
+    affiliationOrAddress: 'verified',
+    qualificationsOrServices:
+      h.id === 'hosp_cantt' || h.id === 'hosp_khamaria' || h.id === 'hosp_hindustan'
+        ? 'partially_verified'
+        : 'verified',
+    contact: h.phone ? 'verified' : 'unavailable',
+    profileOrWebsite: h.website ? 'verified' : 'unavailable',
+  };
+  if (h.id === 'hosp_victoria') {
+    h.verificationNotes = 'Confirmed official portal (victoriahospitalsjabalpur.com) and district landline desks.';
+  } else if (h.id === 'hosp_khamaria') {
+    h.verificationNotes = 'Website (khamariahospital.com) & contact confirmed; emergency/hours not published online.';
+  } else if (isPartial) {
+    h.verificationNotes = 'Core listing & phone confirmed via NIC / facility portal; operating hours or ER capacity unconfirmed online.';
+  }
+}
+
+const PARTIALLY_VERIFIED_DOCTOR_NOTES: Record<string, string> = {
+  pub_doc_35: 'Listed via secondary healthcare directories; not confirmed on primary Metroprime consultant page.',
+  pub_doc_36: 'Listed via secondary healthcare directories; not confirmed on primary Metroprime consultant page.',
+  pub_doc_37: 'Listed via secondary healthcare directories; not confirmed on primary Metroprime consultant page.',
+  pub_doc_39: 'Confirmed Joint Director & Superintendent role at NSCBMC; clinical department inferred as General Medicine.',
+  pub_doc_67: 'Cardiology affiliation noted in broader directory records; primary Anant roster verification pending.',
+  pub_doc_74: 'Secondary directory attribution to Elgin Hospital; primary roster link unconfirmed online.',
+  pub_doc_75: 'Secondary directory attribution to Elgin Hospital lab; primary roster link unconfirmed online.',
+};
+
 const hospitalMap = new Map(VERIFIED_HOSPITALS.map((h) => [h.id, h]));
 
 export const VERIFIED_DOCTORS: DoctorRecord[] = RAW_PUBLIC_DOCTORS.map((d) => {
   const hosp = hospitalMap.get(d.hospitalId)!;
+  const partialNote = PARTIALLY_VERIFIED_DOCTOR_NOTES[d.id];
   return {
     id: d.id,
     fullName: d.fullName,
@@ -551,6 +594,17 @@ export const VERIFIED_DOCTORS: DoctorRecord[] = RAW_PUBLIC_DOCTORS.map((d) => {
     participationTier: 'publicly_listed',
     verificationStatus: 'incomplete',
     operationalState: 'availability_unconfirmed',
+    recordVerificationStatus: partialNote ? 'partially_verified' : 'verified',
+    fieldVerification: {
+      name: 'verified',
+      affiliationOrAddress: partialNote ? 'partially_verified' : 'verified',
+      qualificationsOrServices: d.id === 'pub_doc_39' ? 'partially_verified' : d.qualifications ? 'verified' : 'unavailable',
+      contact: 'partially_verified', // Hospital desk phone rather than personal doctor line
+      profileOrWebsite: 'partially_verified', // Links to hospital portal rather than individual doctor bio
+    },
+    verificationNotes:
+      partialNote ||
+      'Name, affiliation, and speciality confirmed from hospital institutional directory.',
     ratingAverage: null,
     ratingCount: 0,
     externalRating: null,
@@ -585,7 +639,7 @@ export const DATA_PROVENANCE_MANIFEST: SourceRecord[] = [
     entityType: 'hospital',
     entityName: 'Seth Govind Das District Hospital (Victoria Hospital)',
     sourceName: 'Official District Hospital Website & NIC Directory',
-    sourceUrl: 'https://victoriahospitalsjabalpur.com',
+    sourceUrl: 'https://www.victoriahospitalsjabalpur.com',
     lastVerifiedDate: VERIFIED_DATE,
     notes: 'OPD hours (9 AM - 4 PM), 24x7 emergency, PICU, Blood Bank, and helpline numbers.',
   },

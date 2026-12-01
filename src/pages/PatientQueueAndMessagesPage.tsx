@@ -13,6 +13,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useAarogya } from '../context/AarogyaContext';
 import { estimateWaitRange, sortQueueDeterministically } from '../core/queueEngine';
 import { canTransitionAppointment } from '../core/appointmentMachine';
@@ -21,6 +22,7 @@ import { JABALPUR_LOCALITIES } from '../data/jabalpurDirectory';
 const RESCHEDULE_SLOTS = ['10:45 AM', '11:30 AM', '12:15 PM', '02:30 PM', '04:15 PM'];
 
 export default function PatientQueueAndMessagesPage() {
+  const navigate = useNavigate();
   const {
     demoState,
     transitionAppointment,
@@ -32,6 +34,7 @@ export default function PatientQueueAndMessagesPage() {
     removeFamilyMember,
     firebaseUser,
     userRole,
+    requestedRole,
     signInWithGoogle,
     updateFirebaseUserRoleOnboarding,
     language,
@@ -75,10 +78,11 @@ export default function PatientQueueAndMessagesPage() {
   const [famNeeds, setFamNeeds] = useState('');
 
   // Account onboarding state
-  const [onboardRole, setOnboardRole] = useState<'patient' | 'doctor_applicant' | 'hospital_admin_applicant'>('patient');
+  const [onboardRole, setOnboardRole] = useState<'patient' | 'doctor_applicant' | 'hospital_admin_applicant'>(requestedRole);
   const [onboardName, setOnboardName] = useState(firebaseUser?.displayName || '');
   const [onboardLocality, setOnboardLocality] = useState<string>(JABALPUR_LOCALITIES[1]);
-  const [onboardStatus, setOnboardStatus] = useState<string | null>(null);
+  const [onboardSaving, setOnboardSaving] = useState(false);
+  const [onboardStatus, setOnboardStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   const activeQueueEntry = activeApt
@@ -146,11 +150,16 @@ export default function PatientQueueAndMessagesPage() {
 
   const handleReschedule = (slot: string) => {
     if (!activeApt) return;
-    const res = transitionAppointment(activeApt.id, 'rescheduled', `Priya Sharma (Rescheduled to ${slot})`);
+    const res = transitionAppointment(
+      activeApt.id,
+      'rescheduled',
+      'Priya Sharma (Demo Patient)',
+      slot
+    );
     setRescheduleOpen(false);
     setActionFeedback(
       res.ok
-        ? `Appointment ${activeApt.token} marked rescheduled for ${slot}.`
+        ? `Appointment ${activeApt.token} rescheduled to ${slot}.`
         : res.error || 'Reschedule failed.'
     );
   };
@@ -194,11 +203,24 @@ export default function PatientQueueAndMessagesPage() {
   const handleSaveOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser) return;
-    await updateFirebaseUserRoleOnboarding(onboardRole, {
+    setOnboardSaving(true);
+    setOnboardStatus(null);
+    const res = await updateFirebaseUserRoleOnboarding(onboardRole, {
       displayName: onboardName.trim() || firebaseUser.displayName || 'User',
       locality: onboardLocality,
     });
-    setOnboardStatus('Account profile and onboarding role saved to Firestore.');
+    setOnboardSaving(false);
+    if (res.ok) {
+      setOnboardStatus({
+        ok: true,
+        text: `Onboarding preference (${onboardRole.replace(/_/g, ' ')}) saved to Firestore. Verified clinician/admin privileges still require Platform Admin review.`,
+      });
+    } else {
+      setOnboardStatus({
+        ok: false,
+        text: res.error || 'Could not save onboarding profile to Firestore.',
+      });
+    }
   };
 
   return (
@@ -237,7 +259,18 @@ export default function PatientQueueAndMessagesPage() {
             Your Appointments (Demo Session)
           </h2>
           {patientAppointments.length === 0 ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">No appointments yet.</p>
+            <div className="space-y-3 py-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                No demonstration appointments booked yet.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/discover')}
+                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-teal-700 text-white hover:bg-teal-800"
+              >
+                Find & Book Participating Doctor
+              </button>
+            </div>
           ) : (
             <div className="space-y-2">
               {patientAppointments.map((apt) => {
@@ -380,16 +413,35 @@ export default function PatientQueueAndMessagesPage() {
                       Select a new time window:
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {RESCHEDULE_SLOTS.map((slot) => (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() => handleReschedule(slot)}
-                          className="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600"
-                        >
-                          {slot}
-                        </button>
-                      ))}
+                      {RESCHEDULE_SLOTS.map((slot) => {
+                        const isSame = activeApt.slotLabel === slot;
+                        const isTakenByOther = demoState.appointments.some(
+                          (a) =>
+                            a.id !== activeApt.id &&
+                            a.doctorId === activeApt.doctorId &&
+                            a.slotLabel === slot &&
+                            a.status !== 'cancelled' &&
+                            a.status !== 'completed' &&
+                            a.status !== 'no_show'
+                        );
+                        const disabled = isSame || isTakenByOther;
+                        return (
+                          <button
+                            key={slot}
+                            type="button"
+                            disabled={disabled}
+                            onClick={() => handleReschedule(slot)}
+                            className={`px-3 py-1.5 text-xs font-medium rounded-lg border tabular-nums ${
+                              disabled
+                                ? 'border-slate-200 dark:border-slate-800 text-slate-400 cursor-not-allowed bg-slate-100 dark:bg-slate-900'
+                                : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-600'
+                            }`}
+                          >
+                            {slot}
+                            {isSame ? ' (Current)' : isTakenByOther ? ' (Booked)' : ''}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
@@ -649,7 +701,10 @@ export default function PatientQueueAndMessagesPage() {
                 max={115}
                 required
                 value={famAge}
-                onChange={(e) => setFamAge(Number(e.target.value))}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  if (Number.isFinite(val)) setFamAge(Math.max(0, Math.min(125, val)));
+                }}
                 placeholder="Age"
                 className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-slate-900 dark:text-slate-100 tabular-nums"
               />
@@ -695,13 +750,13 @@ export default function PatientQueueAndMessagesPage() {
 
         {/* Account Onboarding & Privacy Controls */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white flex items-center gap-2">
               <UserCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
               <span>Live Account & Role Onboarding</span>
             </h2>
             <span className="text-xs text-slate-500 dark:text-slate-400 capitalize">
-              Role: {userRole.replace('_', ' ')}
+              Role: {userRole.replace(/_/g, ' ')} · Requested: {requestedRole.replace(/_/g, ' ')}
             </span>
           </div>
 
@@ -722,7 +777,7 @@ export default function PatientQueueAndMessagesPage() {
             <form onSubmit={handleSaveOnboarding} className="space-y-3 text-xs">
               <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-center gap-2 text-emerald-900 dark:text-emerald-200">
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Signed in as {firebaseUser.email}</span>
+                <span>Signed in with verified Google account</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="space-y-1 block">
@@ -735,7 +790,7 @@ export default function PatientQueueAndMessagesPage() {
                   />
                 </label>
                 <label className="space-y-1 block">
-                  <span className="font-medium text-slate-700 dark:text-slate-300">Onboarding Role</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Requested Onboarding Role</span>
                   <select
                     value={onboardRole}
                     onChange={(e) => setOnboardRole(e.target.value as typeof onboardRole)}
@@ -761,12 +816,23 @@ export default function PatientQueueAndMessagesPage() {
                   ))}
                 </select>
               </label>
-              {onboardStatus && <p className="text-emerald-700 dark:text-emerald-300">{onboardStatus}</p>}
+              {onboardStatus && (
+                <p
+                  className={
+                    onboardStatus.ok
+                      ? 'text-emerald-700 dark:text-emerald-300'
+                      : 'text-red-700 dark:text-red-300'
+                  }
+                >
+                  {onboardStatus.text}
+                </p>
+              )}
               <button
                 type="submit"
-                className="px-4 py-2 font-semibold rounded-lg bg-teal-700 text-white hover:bg-teal-800"
+                disabled={onboardSaving}
+                className="px-4 py-2 font-semibold rounded-lg bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-50"
               >
-                Save Onboarding Profile
+                {onboardSaving ? 'Saving...' : 'Save Onboarding Profile'}
               </button>
             </form>
           )}

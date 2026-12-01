@@ -207,4 +207,107 @@ test('Discrete-event simulation is deterministic for same seed and honest about 
   });
   assert.ok(overloaded.capacityWarning !== null);
   assert.ok(overloaded.aarogya.remainingAtEnd > 0);
+  assert.equal(
+    overloaded.aarogya.totalCompleted + overloaded.aarogya.inConsultationAtEnd,
+    overloaded.aarogya.totalServed
+  );
+  assert.equal(
+    overloaded.baseline.totalCompleted + overloaded.baseline.inConsultationAtEnd,
+    overloaded.baseline.totalServed
+  );
+});
+
+test('Queue engine keeps emergency_bypass at head of active queue and guards malformed timestamps', () => {
+  const nowMs = Date.parse('2026-12-01T11:00:00Z');
+  const calledRoutine: QueueEntry = {
+    id: 'q_called',
+    appointmentId: 'a_called',
+    token: 'AF-101',
+    patientDisplayCode: 'AF-101',
+    patientNameForStaff: 'Called Patient',
+    patientUid: 'u1',
+    doctorId: 'd1',
+    hospitalId: 'h1',
+    department: 'Cardiology',
+    registrationTimeIso: 'not-a-valid-date',
+    checkInTimeIso: null,
+    appointmentWindow: '10:30 AM',
+    urgencyLevel: 'routine',
+    urgencyConfirmedByStaff: true,
+    vulnerabilityTags: [],
+    isWalkIn: false,
+    queueState: 'called',
+    estimatedDurationMin: 10,
+  };
+  const waitingRoutine: QueueEntry = {
+    ...calledRoutine,
+    id: 'q_wait',
+    appointmentId: 'a_wait',
+    token: 'AF-102',
+    patientNameForStaff: 'Waiting Patient',
+    registrationTimeIso: new Date(nowMs - 20 * 60_000).toISOString(),
+    queueState: 'waiting',
+  };
+  const bypassEmergency: QueueEntry = {
+    ...calledRoutine,
+    id: 'q_bypass',
+    appointmentId: 'a_bypass',
+    token: 'AF-E99',
+    patientNameForStaff: 'Emergency Bypass',
+    registrationTimeIso: new Date(nowMs).toISOString(),
+    urgencyLevel: 'emergency_bypass',
+    urgencyConfirmedByStaff: true,
+    queueState: 'emergency_bypass',
+  };
+
+  const scoreInvalidTs = computeQueuePriorityScore(calledRoutine, nowMs);
+  assert.ok(Number.isFinite(scoreInvalidTs), 'Invalid timestamps must not produce NaN score');
+
+  const sorted = sortQueueDeterministically([waitingRoutine, calledRoutine, bypassEmergency], nowMs);
+  assert.equal(sorted[0].id, 'q_bypass');
+  assert.equal(sorted[1].id, 'q_called');
+  assert.equal(sorted[2].id, 'q_wait');
+
+  const estForWait = estimateWaitRange({
+    targetEntryId: 'q_wait',
+    doctorQueue: sorted,
+    activeDoctors: 1,
+    avgConsultMinutes: Number.NaN,
+    nowMs,
+  });
+  assert.equal(estForWait.patientsAhead, 2);
+  assert.ok(Number.isFinite(estForWait.estimatedMinMinutes));
+});
+
+test('Appointment machine supports excludeAppointmentId on reschedule and repeat rescheduling', () => {
+  assert.equal(canTransitionAppointment('rescheduled', 'rescheduled'), true);
+  const existing = [
+    { id: 'apt_1', doctorId: 'd1', slotLabel: '10:30 AM', status: 'confirmed' as const },
+    { id: 'apt_2', doctorId: 'd1', slotLabel: '11:00 AM', status: 'requested' as const },
+  ];
+  assert.equal(validateBookingSlotConflict(existing, 'd1', '10:30 AM', 'apt_1'), true);
+  assert.equal(validateBookingSlotConflict(existing, 'd1', '11:00 AM', 'apt_1'), false);
+});
+
+test('Engines handle NaN and boundary inputs safely without throwing or emitting NaN', () => {
+  assert.equal(computeBayesianRating(Number.NaN, 5), null);
+  assert.equal(isAvailabilityStale('invalid-iso', Date.now(), 60), true);
+
+  const forecast = generateDepartmentForecast({
+    baseHourlyDemand: Number.NaN,
+    activeDoctors: 0,
+    avgConsultMinutes: -5,
+    dayType: 'weekday',
+    registrationCounters: 0,
+  });
+  assert.ok(forecast.points.every((p) => Number.isFinite(p.expectedArrivals) && Number.isFinite(p.utilizationPct)));
+
+  const sim = runDiscreteEventSimulation({
+    ...DEFAULT_SIMULATION_PARAMS,
+    patientArrivalsCount: Number.NaN,
+    numDoctors: -3,
+    avgConsultMinutes: 0,
+  });
+  assert.ok(Number.isFinite(sim.aarogya.avgWaitMinutes));
+  assert.ok(sim.aarogya.totalServed >= 0);
 });

@@ -7,7 +7,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // 2. Hardened Global Primitives
+    // 2. Hardened Global Primitives (No hardcoded personal emails)
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -27,20 +27,18 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
     function isAdmin() {
-      return isVerifiedUser() && (
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
-        request.auth.token.email == 'akshatsingore@gmail.com'
-      );
+      return isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
 
     // 3. Entity Validation Blueprints
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'language', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'language', 'locality', 'ageYears', 'accessibilityNeeds', 'hospitalId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'requestedRole', 'language', 'locality', 'ageYears', 'accessibilityNeeds', 'hospitalId', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 256
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
         && data.role in ['patient', 'doctor', 'hospital_admin', 'platform_admin', 'doctor_applicant', 'hospital_admin_applicant']
+        && (!('requestedRole' in data) || data.requestedRole in ['patient', 'doctor_applicant', 'hospital_admin_applicant'])
         && data.language in ['en', 'hi']
         && (!('locality' in data) || (data.locality is string && data.locality.size() <= 120))
         && (!('ageYears' in data) || (data.ageYears is int && data.ageYears >= 0 && data.ageYears <= 125))
@@ -83,77 +81,6 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidAppointment(data) {
-      return data.keys().hasAll(['patientUid', 'doctorUid', 'doctorId', 'hospitalId', 'patientToken', 'department', 'slotLabel', 'status', 'urgencyLevel', 'urgencyConfirmedByStaff', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['patientUid', 'doctorUid', 'doctorId', 'hospitalId', 'patientToken', 'department', 'slotLabel', 'status', 'urgencyLevel', 'urgencyConfirmedByStaff', 'createdAt', 'updatedAt'])
-        && isValidId(data.patientUid)
-        && isValidId(data.doctorUid)
-        && isValidId(data.doctorId)
-        && isValidId(data.hospitalId)
-        && data.patientToken is string && data.patientToken.size() >= 2 && data.patientToken.size() <= 24
-        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
-        && data.slotLabel is string && data.slotLabel.size() >= 2 && data.slotLabel.size() <= 64
-        && data.status in ['requested', 'confirmed', 'rescheduled', 'checked_in', 'waiting', 'called', 'in_consultation', 'completed', 'cancelled', 'no_show']
-        && data.urgencyLevel in ['routine', 'priority_vulnerable', 'staff_urgent', 'emergency_bypass']
-        && data.urgencyConfirmedByStaff is bool
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidPublicQueueEntry(data) {
-      return data.keys().hasAll(['token', 'doctorId', 'doctorUid', 'hospitalId', 'department', 'queueStatus', 'position', 'estimatedWaitMin', 'estimatedWaitMax', 'updatedAt'])
-        && data.keys().hasOnly(['token', 'doctorId', 'doctorUid', 'hospitalId', 'department', 'queueStatus', 'position', 'estimatedWaitMin', 'estimatedWaitMax', 'updatedAt'])
-        && data.token is string && data.token.size() >= 2 && data.token.size() <= 24
-        && isValidId(data.doctorId)
-        && isValidId(data.doctorUid)
-        && isValidId(data.hospitalId)
-        && data.department is string && data.department.size() >= 2 && data.department.size() <= 80
-        && data.queueStatus in ['checked_in', 'waiting', 'called', 'in_consultation', 'completed']
-        && data.position is int && data.position >= 0 && data.position <= 5000
-        && data.estimatedWaitMin is int && data.estimatedWaitMin >= 0 && data.estimatedWaitMin <= 1440
-        && data.estimatedWaitMax is int && data.estimatedWaitMax >= data.estimatedWaitMin && data.estimatedWaitMax <= 1440
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidConversation(data) {
-      return data.keys().hasAll(['appointmentId', 'patientUid', 'doctorUid', 'status', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['appointmentId', 'patientUid', 'doctorUid', 'status', 'createdAt', 'updatedAt'])
-        && isValidId(data.appointmentId)
-        && isValidId(data.patientUid)
-        && isValidId(data.doctorUid)
-        && data.status in ['active', 'archived', 'reported', 'blocked']
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
-    function isValidMessage(data) {
-      return data.keys().hasAll(['senderUid', 'text', 'language', 'createdAt'])
-        && data.keys().hasOnly(['senderUid', 'text', 'language', 'translatedText', 'createdAt'])
-        && isValidId(data.senderUid)
-        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
-        && data.language in ['en', 'hi']
-        && (!('translatedText' in data) || (data.translatedText is string && data.translatedText.size() <= 1000))
-        && data.createdAt is timestamp;
-    }
-
-    function isValidReview(data) {
-      return data.keys().hasAll(['appointmentId', 'patientUid', 'doctorId', 'hospitalId', 'communication', 'professionalism', 'punctuality', 'experience', 'overall', 'reported', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['appointmentId', 'patientUid', 'doctorId', 'hospitalId', 'communication', 'professionalism', 'punctuality', 'experience', 'overall', 'comment', 'reported', 'createdAt', 'updatedAt'])
-        && isValidId(data.appointmentId)
-        && isValidId(data.patientUid)
-        && isValidId(data.doctorId)
-        && isValidId(data.hospitalId)
-        && data.communication is int && data.communication >= 1 && data.communication <= 5
-        && data.professionalism is int && data.professionalism >= 1 && data.professionalism <= 5
-        && data.punctuality is int && data.punctuality >= 1 && data.punctuality <= 5
-        && data.experience is int && data.experience >= 1 && data.experience <= 5
-        && data.overall is int && data.overall >= 1 && data.overall <= 5
-        && (!('comment' in data) || (data.comment is string && data.comment.size() <= 600))
-        && data.reported is bool
-        && data.createdAt is timestamp
-        && data.updatedAt is timestamp;
-    }
-
     function isValidAuditLog(data) {
       return data.keys().hasAll(['actorUid', 'action', 'targetType', 'targetId', 'reason', 'createdAt'])
         && data.keys().hasOnly(['actorUid', 'action', 'targetType', 'targetId', 'reason', 'createdAt'])
@@ -171,10 +98,11 @@ service cloud.firestore {
       allow get: if true;
     }
 
+    // Admin registry is provisioned out-of-band via Firebase Console / Admin SDK only
     match /admins/{adminUid} {
       allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
-      allow list: if isAdmin() && resource.data.uid == request.auth.uid;
-      allow create, update, delete: if isAdmin() && isValidId(adminUid);
+      allow list: if false;
+      allow create, update, delete: if false;
     }
 
     match /users/{userId} {
@@ -188,12 +116,13 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          (isOwner(userId) && incoming().role in ['patient', 'doctor_applicant', 'hospital_admin_applicant'])
+          (isOwner(userId) && incoming().role == 'patient')
         );
       allow update: if isValidId(userId)
         && isVerifiedUser()
         && isValidUser(incoming())
         && incoming().uid == existing().uid
+        && incoming().email == existing().email
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
@@ -201,7 +130,15 @@ service cloud.firestore {
           (
             isOwner(userId)
             && incoming().role == existing().role
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'language', 'locality', 'ageYears', 'accessibilityNeeds', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'language',
+              'locality',
+              'ageYears',
+              'accessibilityNeeds',
+              'requestedRole',
+              'updatedAt'
+            ])
           )
         );
       allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
@@ -248,12 +185,28 @@ service cloud.firestore {
             existing().uid == request.auth.uid
             && existing().status in ['incomplete', 'submitted', 'rejected']
             && incoming().status in ['incomplete', 'submitted']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'qualifications', 'registrationNumber', 'issuingCouncil', 'specialisation', 'hospitalAffiliation', 'experienceYears', 'consultationSchedule', 'certificateFileName', 'certificateMimeType', 'certificateSizeBytes', 'status', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fullName',
+              'qualifications',
+              'registrationNumber',
+              'issuingCouncil',
+              'specialisation',
+              'hospitalAffiliation',
+              'experienceYears',
+              'consultationSchedule',
+              'certificateFileName',
+              'certificateMimeType',
+              'certificateSizeBytes',
+              'status',
+              'updatedAt'
+            ])
           )
         );
       allow delete: if isValidId(verificationId) && isAdmin();
     }
 
+    // Operational collections below are read-only on clients in prototype mode;
+    // demonstration workflows run in isolated client demo state without polluting production Firestore.
     match /appointments/{appointmentId} {
       allow get: if isValidId(appointmentId) && isSignedIn() && (
         existing().patientUid == request.auth.uid ||
@@ -265,54 +218,13 @@ service cloud.firestore {
         resource.data.doctorUid == request.auth.uid ||
         isAdmin()
       );
-      allow create: if isValidId(appointmentId)
-        && isVerifiedUser()
-        && isValidAppointment(incoming())
-        && incoming().patientUid == request.auth.uid
-        && incoming().status == 'requested'
-        && incoming().urgencyLevel == 'routine'
-        && incoming().urgencyConfirmedByStaff == false
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
-      allow update: if isValidId(appointmentId)
-        && isVerifiedUser()
-        && isValidAppointment(incoming())
-        && incoming().patientUid == existing().patientUid
-        && incoming().doctorUid == existing().doctorUid
-        && incoming().doctorId == existing().doctorId
-        && incoming().hospitalId == existing().hospitalId
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            !(existing().status in ['completed', 'cancelled', 'no_show']) && (
-              (
-                existing().patientUid == request.auth.uid
-                && incoming().status in ['cancelled', 'rescheduled']
-                && incoming().urgencyLevel == existing().urgencyLevel
-                && incoming().urgencyConfirmedByStaff == existing().urgencyConfirmedByStaff
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'slotLabel', 'updatedAt'])
-              ) ||
-              (
-                existing().doctorUid == request.auth.uid
-                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'slotLabel', 'urgencyLevel', 'urgencyConfirmedByStaff', 'updatedAt'])
-              )
-            )
-          )
-        );
-      allow delete: if isValidId(appointmentId) && isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /publicQueue/{entryId} {
       allow get: if isValidId(entryId);
       allow list: if resource.data.queueStatus in ['checked_in', 'waiting', 'called', 'in_consultation'];
-      allow create, update: if isValidId(entryId)
-        && isVerifiedUser()
-        && isValidPublicQueueEntry(incoming())
-        && incoming().updatedAt == request.time
-        && (incoming().doctorUid == request.auth.uid || isAdmin());
-      allow delete: if isValidId(entryId) && isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /conversations/{conversationId} {
@@ -326,31 +238,7 @@ service cloud.firestore {
         resource.data.doctorUid == request.auth.uid ||
         isAdmin()
       );
-      allow create: if isValidId(conversationId)
-        && isVerifiedUser()
-        && isValidConversation(incoming())
-        && incoming().patientUid == request.auth.uid
-        && incoming().status == 'active'
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/appointments/$(incoming().appointmentId))
-        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.patientUid == request.auth.uid;
-      allow update: if isValidId(conversationId)
-        && isVerifiedUser()
-        && isValidConversation(incoming())
-        && incoming().appointmentId == existing().appointmentId
-        && incoming().patientUid == existing().patientUid
-        && incoming().doctorUid == existing().doctorUid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            (existing().patientUid == request.auth.uid || existing().doctorUid == request.auth.uid)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
-          )
-        );
-      allow delete: if isValidId(conversationId) && isAdmin();
+      allow create, update, delete: if false;
 
       match /messages/{messageId} {
         allow get: if isValidId(conversationId) && isValidId(messageId) && isSignedIn() && (
@@ -364,63 +252,21 @@ service cloud.firestore {
           get(/databases/$(database)/documents/conversations/$(conversationId)).data.patientUid == request.auth.uid ||
           get(/databases/$(database)/documents/conversations/$(conversationId)).data.doctorUid == request.auth.uid
         );
-        allow create: if isValidId(conversationId) && isValidId(messageId)
-          && isVerifiedUser()
-          && isValidMessage(incoming())
-          && incoming().senderUid == request.auth.uid
-          && incoming().createdAt == request.time
-          && get(/databases/$(database)/documents/conversations/$(conversationId)).data.status == 'active'
-          && (
-            get(/databases/$(database)/documents/conversations/$(conversationId)).data.patientUid == request.auth.uid ||
-            get(/databases/$(database)/documents/conversations/$(conversationId)).data.doctorUid == request.auth.uid
-          );
-        allow update, delete: if isValidId(conversationId) && isValidId(messageId) && isAdmin();
+        allow create, update, delete: if false;
       }
     }
 
     match /reviews/{reviewId} {
       allow get: if isValidId(reviewId);
       allow list: if resource.data.reported == false || isAdmin();
-      allow create: if isValidId(reviewId)
-        && isVerifiedUser()
-        && isValidReview(incoming())
-        && reviewId == incoming().appointmentId
-        && incoming().patientUid == request.auth.uid
-        && incoming().reported == false
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/appointments/$(incoming().appointmentId))
-        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.patientUid == request.auth.uid
-        && get(/databases/$(database)/documents/appointments/$(incoming().appointmentId)).data.status == 'completed';
-      allow update: if isValidId(reviewId)
-        && isVerifiedUser()
-        && isValidReview(incoming())
-        && incoming().appointmentId == existing().appointmentId
-        && incoming().patientUid == existing().patientUid
-        && incoming().doctorId == existing().doctorId
-        && incoming().hospitalId == existing().hospitalId
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (
-            existing().patientUid == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['communication', 'professionalism', 'punctuality', 'experience', 'overall', 'comment', 'updatedAt'])
-          ) ||
-          (
-            isSignedIn()
-            && incoming().reported == true
-            && incoming().diff(existing()).affectedKeys().hasOnly(['reported', 'updatedAt'])
-          )
-        );
-      allow delete: if isValidId(reviewId) && isAdmin();
+      allow create, update, delete: if false;
     }
 
     match /auditLogs/{logId} {
       allow get: if isValidId(logId) && isAdmin();
       allow list: if isAdmin() && resource.data.actorUid is string;
       allow create: if isValidId(logId)
-        && isVerifiedUser()
+        && isAdmin()
         && isValidAuditLog(incoming())
         && incoming().actorUid == request.auth.uid
         && incoming().createdAt == request.time;

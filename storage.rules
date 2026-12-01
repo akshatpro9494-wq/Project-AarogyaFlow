@@ -5,15 +5,20 @@ service firebase.storage {
       allow read, write: if false;
     }
 
-    // Doctor verification certificates: strictly private to submitting doctor and platform admins
+    // Doctor verification certificates: strictly private to submitting verified user or admin claim
     match /doctorCertificates/{uid}/{fileName} {
-      allow read: if request.auth != null && (
-        request.auth.uid == uid ||
-        request.auth.token.email == 'akshatsingore@gmail.com'
-      );
+      allow read: if request.auth != null
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.uid == uid ||
+          request.auth.token.admin == true
+        );
       allow write: if request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.uid == uid
+        && fileName.size() >= 1
+        && fileName.size() <= 160
+        && fileName.matches('^[^/\\\\]+\\.(pdf|PDF|jpg|JPG|jpeg|JPEG|png|PNG)$')
         && request.resource.size > 0
         && request.resource.size <= 5 * 1024 * 1024
         && request.resource.contentType.matches('application/pdf|image/jpeg|image/png');

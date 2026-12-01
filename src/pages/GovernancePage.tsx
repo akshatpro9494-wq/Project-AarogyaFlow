@@ -109,13 +109,13 @@ export default function GovernancePage() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
           <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white flex items-center gap-2">
             <Lock className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-            <span>Privacy Policy, Retention & Terms of Prototype Use</span>
+            <span>Privacy Policy, Verification Scope & Security Controls</span>
           </h2>
           <ul className="list-disc pl-4 space-y-1.5">
-            <li>Location coordinates are requested only on user click and are never transmitted to public logs.</li>
-            <li>Dependant profiles for minors require explicit guardian consent confirmation.</li>
-            <li>Doctor registration certificates are stored strictly for admin verification and never exposed publicly.</li>
-            <li>Prototype Disclaimer: This application is an academic/competition demonstration prototype and holds no formal operational partnership with listed Jabalpur hospitals.</li>
+            <li>Public records carry field-level verification indicators (Verified vs Partially Verified) distinguishing direct institutional directories from secondary rosters.</li>
+            <li>Live Google Places hospital aggregate ratings are queried uncached via server proxy with mandatory Google attribution and are never copied onto individual doctors.</li>
+            <li>Platform Admin roles in Firestore are provisioned out-of-band via /admins/&#123;uid&#125;; ordinary users cannot self-promote or upload real medical documents to Storage.</li>
+            <li>Location coordinates are requested only on user click, dependant minors require guardian consent, and this competition prototype holds no formal partnership with listed hospitals.</li>
           </ul>
         </div>
       </section>

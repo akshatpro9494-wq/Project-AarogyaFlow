@@ -9,6 +9,7 @@ import {
   Navigation,
   Phone,
   Search,
+  Star,
 } from 'lucide-react';
 import { useAarogya } from '../context/AarogyaContext';
 import { JABALPUR_LOCALITIES, SPECIALITIES } from '../data/jabalpurDirectory';
@@ -46,6 +47,53 @@ export default function HospitalsPage() {
   const [participatingOnly, setParticipatingOnly] = useState(false);
   const [locationNotice, setLocationNotice] = useState<string | null>(null);
   const [activeHospital, setActiveHospital] = useState<HospitalRecord | null>(null);
+  const [placesLoading, setPlacesLoading] = useState(false);
+  const [placesResult, setPlacesResult] = useState<{
+    available: boolean;
+    rating?: number;
+    userRatingCount?: number | null;
+    googleMapsUri?: string | null;
+    attribution?: string;
+    reason?: string;
+    error?: string;
+  } | null>(null);
+
+  const selectHospital = (h: HospitalRecord | null) => {
+    setActiveHospital(h);
+    setPlacesResult(null);
+    setPlacesLoading(false);
+  };
+
+  const resetHospitalFilters = () => {
+    setSearchTerm('');
+    setDeptFilter('All');
+    setSectorFilter('all');
+    setEmergencyOnly(false);
+    setParticipatingOnly(false);
+    setSelectedLocality('All Jabalpur');
+  };
+
+  const handleFetchLivePlacesRating = async (h: HospitalRecord) => {
+    setPlacesLoading(true);
+    setPlacesResult(null);
+    try {
+      const qs = new URLSearchParams({
+        hospitalName: h.name,
+        locality: h.locality,
+      });
+      const res = await fetch(`/api/places/ratings?${qs.toString()}`, { cache: 'no-store' });
+      const data = await res.json();
+      setPlacesResult(data);
+    } catch {
+      setPlacesResult({
+        available: false,
+        error: 'Unable to reach live Google Places lookup endpoint.',
+        attribution: 'Powered by Google',
+      });
+    } finally {
+      setPlacesLoading(false);
+    }
+  };
 
   const allHospitals = useMemo(
     () => [...demoState.hospitals, ...publicHospitals],
@@ -285,7 +333,7 @@ export default function HospitalsPage() {
                   <g
                     key={h.id}
                     transform={`translate(${x}, ${y})`}
-                    onClick={() => setActiveHospital(h)}
+                    onClick={() => selectHospital(h)}
                     className="cursor-pointer"
                   >
                     {h.emergencyServicesPublished && (
@@ -313,71 +361,98 @@ export default function HospitalsPage() {
       {/* List View */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className={`${activeHospital ? 'lg:col-span-7' : 'lg:col-span-12'} grid grid-cols-1 md:grid-cols-2 gap-4`}>
-          {filteredHospitals.map((h) => {
-            const distKm =
-              userCoords && h.coordinates ? haversineKm(userCoords, h.coordinates) : null;
-            const docCount = doctorsForHospital(h.id).length;
-            const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-              `${h.name}, ${h.address}`
-            )}`;
-
-            return (
-              <article
-                key={h.id}
-                className={`bg-white dark:bg-slate-900 border rounded-xl p-5 flex flex-col justify-between gap-3 ${
-                  activeHospital?.id === h.id
-                    ? 'border-teal-600'
-                    : 'border-slate-200 dark:border-slate-800'
-                }`}
+          {filteredHospitals.length === 0 ? (
+            <div className="md:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center text-sm text-slate-600 dark:text-slate-300 space-y-3">
+              <p>No Jabalpur hospitals match your active filter criteria.</p>
+              <button
+                type="button"
+                onClick={resetHospitalFilters}
+                className="px-4 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
-                <div className="space-y-2">
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {h.dataCategory === 'demonstration' ? 'Demonstration' : 'Source-Verified'} ·{' '}
-                    {h.classification} · {h.locality}
-                    {distKm !== null ? ` · ~${distKm} km` : ''}
-                  </div>
-                  <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white">
-                    {h.name}
-                  </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 flex items-start gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
-                    <span>{h.address}</span>
-                  </p>
-                  <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {h.departments.length} departments · {docCount} listed doctors ·{' '}
-                    {h.emergencyServicesPublished ? 'Emergency services published' : 'Emergency unconfirmed'}
-                  </div>
-                </div>
+                Reset Filters
+              </button>
+            </div>
+          ) : (
+            filteredHospitals.map((h) => {
+              const distKm =
+                userCoords && h.coordinates ? haversineKm(userCoords, h.coordinates) : null;
+              const docCount = doctorsForHospital(h.id).length;
+              const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                `${h.name}, ${h.address}`
+              )}`;
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setActiveHospital(h)}
-                      className="px-3 py-1.5 font-semibold rounded-lg bg-teal-700 text-white hover:bg-teal-800"
-                    >
-                      Inspect Roster & Info
-                    </button>
-                    <a
-                      href={mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    >
-                      <span>Directions</span>
-                      <ExternalLink className="w-3 h-3" />
-                    </a>
+              return (
+                <article
+                  key={h.id}
+                  className={`bg-white dark:bg-slate-900 border rounded-xl p-5 flex flex-col justify-between gap-3 ${
+                    activeHospital?.id === h.id
+                      ? 'border-teal-600'
+                      : 'border-slate-200 dark:border-slate-800'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span>
+                        {h.dataCategory === 'demonstration' ? 'Demonstration' : 'Source-Verified'} ·{' '}
+                        {h.classification} · {h.locality}
+                        {distKm !== null ? ` · ~${distKm} km` : ''}
+                      </span>
+                      {h.recordVerificationStatus && (
+                        <span
+                          title={h.verificationNotes || 'Field-level verification status'}
+                          className={`font-semibold shrink-0 ${
+                            h.recordVerificationStatus === 'partially_verified'
+                              ? 'text-amber-700 dark:text-amber-300'
+                              : 'text-emerald-700 dark:text-emerald-400'
+                          }`}
+                        >
+                          {h.recordVerificationStatus === 'partially_verified' ? 'Partially Verified' : 'Verified'}
+                        </span>
+                      )}
+                    </div>
+                    <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white">
+                      {h.name}
+                    </h2>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 flex items-start gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
+                      <span>{h.address}</span>
+                    </p>
+                    <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      {h.departments.length} departments · {docCount} listed doctors ·{' '}
+                      {h.emergencyServicesPublished ? 'Emergency services published' : 'Emergency unconfirmed'}
+                    </div>
                   </div>
-                  {h.phone && (
-                    <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1 tabular-nums">
-                      <Phone className="w-3 h-3" />
-                      <span>{h.phone}</span>
-                    </span>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => selectHospital(h)}
+                        className="px-3 py-1.5 font-semibold rounded-lg bg-teal-700 text-white hover:bg-teal-800"
+                      >
+                        Inspect Roster & Info
+                      </button>
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <span>Directions</span>
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </div>
+                    {h.phone && (
+                      <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1 tabular-nums">
+                        <Phone className="w-3 h-3" />
+                        <span>{h.phone}</span>
+                      </span>
+                    )}
+                  </div>
+                </article>
+              );
+            })
+          )}
         </div>
 
         {/* Hospital Detail Side Panel */}
@@ -396,7 +471,7 @@ export default function HospitalsPage() {
               </div>
               <button
                 type="button"
-                onClick={() => setActiveHospital(null)}
+                onClick={() => selectHospital(null)}
                 className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white"
               >
                 Close
@@ -409,6 +484,9 @@ export default function HospitalsPage() {
               <p><strong>Operating Hours:</strong> {activeHospital.operatingHours || 'Unavailable in public listing'}</p>
               <p><strong>Facilities:</strong> {activeHospital.facilities.join(', ')}</p>
               <p><strong>Departments:</strong> {activeHospital.departments.join(', ')}</p>
+              {activeHospital.verificationNotes && (
+                <p><strong>Verification Scope:</strong> {activeHospital.verificationNotes}</p>
+              )}
               {activeHospital.website && (
                 <p>
                   <a
@@ -423,6 +501,57 @@ export default function HospitalsPage() {
                 </p>
               )}
             </div>
+
+            {activeHospital.dataCategory === 'source-verified' && (
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Star className="w-3.5 h-3.5 text-amber-500" />
+                    <span>Live Google Places Facility Rating</span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={placesLoading}
+                    onClick={() => handleFetchLivePlacesRating(activeHospital)}
+                    className="px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-700 font-medium hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+                  >
+                    {placesLoading ? 'Checking...' : 'Check Live Google Places Aggregate Rating'}
+                  </button>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Live hospital aggregate lookup only (never cached, and never copied onto individual doctors).
+                </p>
+                {placesResult && (
+                  <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                    {placesResult.available ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-semibold text-slate-900 dark:text-white tabular-nums">
+                          {placesResult.rating} / 5 ({placesResult.userRatingCount ?? 0} reviews)
+                        </span>
+                        {placesResult.googleMapsUri && (
+                          <a
+                            href={placesResult.googleMapsUri}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-700 dark:text-teal-400 underline inline-flex items-center gap-1"
+                          >
+                            <span>View on Google Maps</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-slate-600 dark:text-slate-300">
+                        {placesResult.reason || placesResult.error || 'Aggregate rating unavailable.'}
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {placesResult.attribution || 'Powered by Google'}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">

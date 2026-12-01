@@ -311,7 +311,7 @@ export function LayoutShell({ children }: { children: React.ReactNode }) {
                     Competition Guided Walkthrough ({completedTourSteps.length}/14 steps completed)
                   </h2>
                   <p className="text-xs text-teal-800 dark:text-teal-300">
-                    Isolated synthetic demonstration environment — switch roles cleanly in the sidebar or mobile bar.
+                    Isolated synthetic demonstration environment — changes persist and sync across tabs in this browser only.
                   </p>
                 </div>
                 <div className="flex items-center gap-2">

@@ -21,6 +21,16 @@ const URGENCY_TIER_RANK: Record<ClinicalUrgencyLevel, number> = {
   routine: 1000,
 };
 
+function safeParseMs(iso: string | null | undefined, fallbackMs: number): number {
+  if (!iso) return fallbackMs;
+  const parsed = Date.parse(iso);
+  return Number.isFinite(parsed) ? parsed : fallbackMs;
+}
+
+export function isActiveQueueState(state: QueueEntry['queueState']): boolean {
+  return state === 'waiting' || state === 'called' || state === 'emergency_bypass';
+}
+
 /**
  * Deterministic patient queue prioritisation engine.
  * Invariant 1: Higher staff-confirmed clinical urgency ALWAYS outranks lower urgency.
@@ -32,17 +42,18 @@ export function computeQueuePriorityScore(
   nowMs: number,
   config: QueuePriorityConfig = DEFAULT_QUEUE_CONFIG
 ): number {
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
   const effectiveUrgency: ClinicalUrgencyLevel = entry.urgencyConfirmedByStaff
     ? entry.urgencyLevel
     : 'routine';
 
-  const tierBase = URGENCY_TIER_RANK[effectiveUrgency];
+  const tierBase = URGENCY_TIER_RANK[effectiveUrgency] ?? URGENCY_TIER_RANK.routine;
 
-  const refTime = entry.checkInTimeIso || entry.registrationTimeIso;
-  const waitedMin = Math.max(0, (nowMs - Date.parse(refTime)) / 60_000);
+  const refTimeMs = safeParseMs(entry.checkInTimeIso || entry.registrationTimeIso, safeNowMs);
+  const waitedMin = Math.max(0, (safeNowMs - refTimeMs) / 60_000);
   const ageingBonus = Math.min(config.maxAgeingBonus, waitedMin * config.ageingWeightPerMinute);
 
-  const hasVulnerability = entry.vulnerabilityTags.length > 0;
+  const hasVulnerability = Array.isArray(entry.vulnerabilityTags) && entry.vulnerabilityTags.length > 0;
   const vulnScore = hasVulnerability ? config.vulnerabilityBonus : 0;
   const walkInBoost = entry.isWalkIn ? config.walkInFairnessBoost : 0;
 
@@ -54,29 +65,30 @@ export function sortQueueDeterministically(
   nowMs: number = Date.now(),
   config: QueuePriorityConfig = DEFAULT_QUEUE_CONFIG
 ): QueueEntry[] {
-  const active = entries.filter(
-    (e) => e.queueState === 'waiting' || e.queueState === 'called'
-  );
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const active = entries.filter((e) => isActiveQueueState(e.queueState));
   const inConsultation = entries.filter((e) => e.queueState === 'in_consultation');
   const others = entries.filter(
-    (e) =>
-      e.queueState !== 'waiting' &&
-      e.queueState !== 'called' &&
-      e.queueState !== 'in_consultation'
+    (e) => !isActiveQueueState(e.queueState) && e.queueState !== 'in_consultation'
   );
 
   const sortedActive = [...active].sort((a, b) => {
-    // 'called' stays at front of active queue
+    // Staff-designated emergency bypass always goes first among waiting patients
+    if (a.queueState === 'emergency_bypass' && b.queueState !== 'emergency_bypass') return -1;
+    if (b.queueState === 'emergency_bypass' && a.queueState !== 'emergency_bypass') return 1;
+
+    // 'called' patient stays ahead of 'waiting' patients
     if (a.queueState === 'called' && b.queueState !== 'called') return -1;
     if (b.queueState === 'called' && a.queueState !== 'called') return 1;
 
-    const scoreA = computeQueuePriorityScore(a, nowMs, config);
-    const scoreB = computeQueuePriorityScore(b, nowMs, config);
+    const scoreA = computeQueuePriorityScore(a, safeNowMs, config);
+    const scoreB = computeQueuePriorityScore(b, safeNowMs, config);
     if (scoreB !== scoreA) return scoreB - scoreA;
 
     // Deterministic tie-breaker: earlier registration time, then token
-    const regDiff = Date.parse(a.registrationTimeIso) - Date.parse(b.registrationTimeIso);
-    if (regDiff !== 0) return regDiff;
+    const regA = safeParseMs(a.registrationTimeIso, 0);
+    const regB = safeParseMs(b.registrationTimeIso, 0);
+    if (regA !== regB) return regA - regB;
     return a.token.localeCompare(b.token);
   });
 
@@ -116,7 +128,14 @@ export function estimateWaitRange(params: {
     nowMs = Date.now(),
   } = params;
 
-  if (activeDoctors <= 0) {
+  const safeActiveDocs = Number.isFinite(activeDoctors) ? Math.floor(activeDoctors) : 0;
+  const safeAvgConsult =
+    Number.isFinite(avgConsultMinutes) && avgConsultMinutes > 0 ? avgConsultMinutes : 10;
+  const safeBreakMin =
+    Number.isFinite(breakRemainingMinutes) && breakRemainingMinutes > 0 ? breakRemainingMinutes : 0;
+  const safeNowMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+
+  if (safeActiveDocs <= 0) {
     return {
       patientsAhead: 0,
       estimatedMinMinutes: 0,
@@ -127,9 +146,9 @@ export function estimateWaitRange(params: {
     };
   }
 
-  const ordered = sortQueueDeterministically(doctorQueue, nowMs);
+  const ordered = sortQueueDeterministically(doctorQueue, safeNowMs);
   const currentConsult = ordered.find((q) => q.queueState === 'in_consultation') || null;
-  const waitingList = ordered.filter((q) => q.queueState === 'waiting' || q.queueState === 'called');
+  const waitingList = ordered.filter((q) => isActiveQueueState(q.queueState));
   const targetIdx = waitingList.findIndex((q) => q.id === targetEntryId);
 
   if (currentConsult?.id === targetEntryId) {
@@ -146,9 +165,9 @@ export function estimateWaitRange(params: {
   if (targetIdx === -1) {
     // Not checked in yet: assume end of waiting queue
     const aheadCount = waitingList.length;
-    const baseWork = (currentConsult ? avgConsultMinutes * 0.5 : 0) + aheadCount * avgConsultMinutes;
-    const breakAdd = isDoctorOnBreak ? breakRemainingMinutes : 0;
-    const expected = (baseWork + breakAdd) / Math.max(1, activeDoctors);
+    const baseWork = (currentConsult ? safeAvgConsult * 0.5 : 0) + aheadCount * safeAvgConsult;
+    const breakAdd = isDoctorOnBreak ? safeBreakMin : 0;
+    const expected = (baseWork + breakAdd) / Math.max(1, safeActiveDocs);
     const minM = Math.max(5, Math.round(expected * 0.8));
     const maxM = Math.max(minM + 5, Math.round(expected * 1.25));
     return {
@@ -162,11 +181,17 @@ export function estimateWaitRange(params: {
   }
 
   const aheadEntries = waitingList.slice(0, targetIdx);
-  const sumAheadDurations = aheadEntries.reduce((acc, q) => acc + (q.estimatedDurationMin || avgConsultMinutes), 0);
-  const remainingCurrent = currentConsult ? Math.max(2, Math.round(avgConsultMinutes * 0.5)) : 0;
-  const breakAdd = isDoctorOnBreak ? breakRemainingMinutes : 0;
+  const sumAheadDurations = aheadEntries.reduce((acc, q) => {
+    const dur =
+      Number.isFinite(q.estimatedDurationMin) && q.estimatedDurationMin > 0
+        ? q.estimatedDurationMin
+        : safeAvgConsult;
+    return acc + dur;
+  }, 0);
+  const remainingCurrent = currentConsult ? Math.max(2, Math.round(safeAvgConsult * 0.5)) : 0;
+  const breakAdd = isDoctorOnBreak ? safeBreakMin : 0;
 
-  const expected = (remainingCurrent + sumAheadDurations + breakAdd) / Math.max(1, activeDoctors);
+  const expected = (remainingCurrent + sumAheadDurations + breakAdd) / Math.max(1, safeActiveDocs);
   const minM = Math.max(2, Math.round(expected * 0.8));
   const maxM = Math.max(minM + 5, Math.round(expected * 1.25));
 
@@ -174,7 +199,8 @@ export function estimateWaitRange(params: {
     patientsAhead: targetIdx,
     estimatedMinMinutes: minM,
     estimatedMaxMinutes: maxM,
-    rangeLabel: targetIdx === 0 && !currentConsult ? 'Next in line (2–7 minutes)' : `${minM}–${maxM} minutes`,
+    rangeLabel:
+      targetIdx === 0 && !currentConsult ? 'Next in line (2–7 minutes)' : `${minM}–${maxM} minutes`,
     currentToken: currentConsult?.token ?? waitingList[0]?.token ?? null,
     isAvailable: true,
   };

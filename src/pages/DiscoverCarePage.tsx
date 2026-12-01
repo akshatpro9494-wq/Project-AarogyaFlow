@@ -199,6 +199,16 @@ export default function DiscoverCarePage() {
     });
   };
 
+  const resetFilters = () => {
+    setSelectedSpeciality('All');
+    setSearchQuery('');
+    setGovFilter('all');
+    setAvailabilityFilter('all');
+    setMaxFee('');
+    setWheelchairOnly(false);
+    setSelectedLocality('All Jabalpur');
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -473,7 +483,14 @@ export default function DiscoverCarePage() {
             type="number"
             min={0}
             value={maxFee}
-            onChange={(e) => setMaxFee(e.target.value === '' ? '' : Number(e.target.value))}
+            onChange={(e) => {
+              if (e.target.value === '') {
+                setMaxFee('');
+                return;
+              }
+              const val = Number(e.target.value);
+              if (Number.isFinite(val)) setMaxFee(Math.max(0, val));
+            }}
             placeholder="Any fee"
             className="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 tabular-nums"
           />
@@ -528,8 +545,17 @@ export default function DiscoverCarePage() {
         </div>
 
         {rankedParticipating.length === 0 ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center text-sm text-slate-600 dark:text-slate-300">
-            No participating demo clinicians match your current speciality or filter criteria. Try resetting filters or browse the Source-Verified Public Jabalpur Directory below.
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center text-sm text-slate-600 dark:text-slate-300 space-y-3">
+            <p>
+              No participating demo clinicians match your current speciality or filter criteria. Try resetting filters or browse the Source-Verified Public Jabalpur Directory below.
+            </p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-4 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              Reset Filters
+            </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -649,51 +675,81 @@ export default function DiscoverCarePage() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-          {filteredPublicDoctors.map((d) => (
-            <article
-              key={d.id}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3"
+        {filteredPublicDoctors.length === 0 ? (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 text-center text-sm text-slate-600 dark:text-slate-300 space-y-3">
+            <p>No public directory doctors match your current search or filter settings.</p>
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="px-4 py-1.5 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              <div className="space-y-1.5">
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Source-Verified · Publicly Listed · Verified {d.lastVerifiedDate}
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredPublicDoctors.map((d) => (
+              <article
+                key={d.id}
+                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>
+                      Source-Verified · Publicly Listed · {d.lastVerifiedDate}
+                    </span>
+                    <span
+                      title={d.verificationNotes || 'Field-level verification checked'}
+                      className={`font-semibold ${
+                        d.recordVerificationStatus === 'partially_verified'
+                          ? 'text-amber-700 dark:text-amber-300'
+                          : 'text-emerald-700 dark:text-emerald-400'
+                      }`}
+                    >
+                      {d.recordVerificationStatus === 'partially_verified' ? 'Partially Verified' : 'Verified'}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-display font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <Stethoscope className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span>{d.fullName}</span>
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    {d.qualifications || 'Qualifications unavailable'} · {d.specialisation}
+                  </p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {d.hospitalName} · {d.locality}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Live Queue & Fee: Unavailable (not participating) · Individual rating: Unavailable
+                  </p>
+                  {d.recordVerificationStatus === 'partially_verified' && d.verificationNotes && (
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300">
+                      Note: {d.verificationNotes}
+                    </p>
+                  )}
                 </div>
-                <h3 className="text-sm font-display font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                  <Stethoscope className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                  <span>{d.fullName}</span>
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  {d.qualifications || 'Qualifications unavailable'} · {d.specialisation}
-                </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  {d.hospitalName} · {d.locality}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Live Queue & Fee: Unavailable (not participating on AarogyaFlow) · Rating: Not yet rated
-                </p>
-              </div>
 
-              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
-                  <Phone className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{d.consultationInfo || 'Call hospital'}</span>
-                </span>
-                {d.profileUrl && (
-                  <a
-                    href={d.profileUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 font-medium hover:underline whitespace-nowrap shrink-0"
-                  >
-                    <span>Official Site</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                  <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1 truncate">
+                    <Phone className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{d.consultationInfo || 'Call hospital'}</span>
+                  </span>
+                  {d.profileUrl && (
+                    <a
+                      href={d.profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-teal-700 dark:text-teal-400 font-medium hover:underline whitespace-nowrap shrink-0"
+                    >
+                      <span>Official Site</span>
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Appointment Booking Dialog */}

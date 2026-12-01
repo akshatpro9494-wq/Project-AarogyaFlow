@@ -1,14 +1,26 @@
 {
   "entities": {
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Server/console-managed platform administrator registry keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["platform_admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
     "User": {
       "title": "User",
-      "description": "Authenticated AarogyaFlow user profile and role assignment.",
+      "description": "Authenticated AarogyaFlow user profile, immutable assigned role, and self-requested onboarding role.",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "format": "email", "maxLength": 256 },
         "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
         "role": { "type": "string", "enum": ["patient", "doctor", "hospital_admin", "platform_admin", "doctor_applicant", "hospital_admin_applicant"] },
+        "requestedRole": { "type": "string", "enum": ["patient", "doctor_applicant", "hospital_admin_applicant"] },
         "language": { "type": "string", "enum": ["en", "hi"] },
         "locality": { "type": "string", "maxLength": 120 },
         "ageYears": { "type": "integer" },
@@ -60,7 +72,7 @@
     },
     "Appointment": {
       "title": "Appointment",
-      "description": "Patient appointment and queue coordination record.",
+      "description": "Patient appointment and queue coordination record (read-only on client in prototype).",
       "type": "object",
       "properties": {
         "patientUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -80,7 +92,7 @@
     },
     "PublicQueueEntry": {
       "title": "PublicQueueEntry",
-      "description": "Anonymized live queue display entry without patient PII.",
+      "description": "Anonymized live queue display entry without patient PII (read-only on client in prototype).",
       "type": "object",
       "properties": {
         "token": { "type": "string", "minLength": 2, "maxLength": 24 },
@@ -98,7 +110,7 @@
     },
     "Conversation": {
       "title": "Conversation",
-      "description": "Authorized appointment-linked communication thread between patient and doctor.",
+      "description": "Authorized appointment-linked communication thread between patient and doctor (read-only on client in prototype).",
       "type": "object",
       "properties": {
         "appointmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -112,7 +124,7 @@
     },
     "Message": {
       "title": "Message",
-      "description": "Single message inside an authorized appointment conversation.",
+      "description": "Single message inside an authorized appointment conversation (read-only on client in prototype).",
       "type": "object",
       "properties": {
         "senderUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -125,7 +137,7 @@
     },
     "Review": {
       "title": "Review",
-      "description": "Verified patient review tied to a single completed appointment.",
+      "description": "Verified patient review tied to a single completed appointment (read-only on client in prototype).",
       "type": "object",
       "properties": {
         "appointmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -146,7 +158,7 @@
     },
     "AuditLog": {
       "title": "AuditLog",
-      "description": "Immutable operational and verification audit log entry.",
+      "description": "Immutable admin-only operational and verification audit log entry.",
       "type": "object",
       "properties": {
         "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
@@ -160,9 +172,13 @@
     }
   },
   "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Console/Admin-SDK managed registry of verified platform administrators."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
-      "description": "Authenticated user profile and role metadata."
+      "description": "Authenticated user profile, immutable role, and self-requested onboarding role."
     },
     "/users/{userId}/family/{memberId}": {
       "schema": { "$ref": "#/entities/FamilyMember" },
@@ -174,27 +190,27 @@
     },
     "/appointments/{appointmentId}": {
       "schema": { "$ref": "#/entities/Appointment" },
-      "description": "Appointment records linking patient, doctor, and hospital."
+      "description": "Appointment records linking patient, doctor, and hospital (client writes disabled while operational mode uses demo state)."
     },
     "/publicQueue/{entryId}": {
       "schema": { "$ref": "#/entities/PublicQueueEntry" },
-      "description": "Anonymized live queue status entries using digital tokens."
+      "description": "Anonymized live queue status entries (client writes disabled while operational mode uses demo state)."
     },
     "/conversations/{conversationId}": {
       "schema": { "$ref": "#/entities/Conversation" },
-      "description": "Appointment-linked communication threads."
+      "description": "Appointment-linked communication threads (client writes disabled while operational mode uses demo state)."
     },
     "/conversations/{conversationId}/messages/{messageId}": {
       "schema": { "$ref": "#/entities/Message" },
-      "description": "Messages belonging to an authorized conversation."
+      "description": "Messages belonging to an authorized conversation (client writes disabled while operational mode uses demo state)."
     },
     "/reviews/{reviewId}": {
       "schema": { "$ref": "#/entities/Review" },
-      "description": "Verified patient reviews for completed appointments."
+      "description": "Verified patient reviews for completed appointments (client writes disabled while operational mode uses demo state)."
     },
     "/auditLogs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
-      "description": "Immutable audit trail for priority overrides and verifications."
+      "description": "Immutable admin-only audit trail for verifications and administrative actions."
     }
   }
 }

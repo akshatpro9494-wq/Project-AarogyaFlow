@@ -4,12 +4,14 @@ import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
+  Eye,
   FileUp,
   MessageSquare,
   Send,
   ShieldCheck,
   Sparkles,
   UserPlus,
+  X,
 } from 'lucide-react';
 import {
   Area,
@@ -27,6 +29,11 @@ import { sortQueueDeterministically } from '../core/queueEngine';
 import { generateDepartmentForecast } from '../core/forecastEngine';
 import { SPECIALITIES } from '../data/jabalpurDirectory';
 import { ClinicalUrgencyLevel, DoctorOperationalState, SpecialityCategory } from '../types/aarogyaflow';
+import {
+  loadDemoCertificate,
+  StoredDemoCertificate,
+  validateSyntheticCertificateFile,
+} from '../utils/demoCertStorage';
 
 const OP_STATES: { value: DoctorOperationalState; label: string }[] = [
   { value: 'available_now', label: 'Available Now' },
@@ -49,8 +56,13 @@ export default function WorkspacesPage() {
     confirmStaffQueuePriority,
     sendChatMessage,
     moderateReview,
-    submitDoctorVerification,
+    submitDemoDoctorVerification,
+    submitLiveDoctorVerification,
     reviewDoctorVerification,
+    reviewLiveDoctorVerification,
+    liveVerifications,
+    firebaseUser,
+    isFirestoreAdmin,
     updateHospitalCounters,
     language,
     markTourStepDone,
@@ -90,7 +102,14 @@ export default function WorkspacesPage() {
     mime: 'application/pdf' | 'image/jpeg' | 'image/png';
     size: number;
   } | null>(null);
-  const [verStatusMsg, setVerStatusMsg] = useState<string | null>(null);
+  const [verRawFile, setVerRawFile] = useState<File | null>(null);
+  const [verStatusMsg, setVerStatusMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [verSubmitting, setVerSubmitting] = useState(false);
+
+  // Synthetic Certificate Preview Modal state
+  const [previewCert, setPreviewCert] = useState<StoredDemoCertificate | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   // Hospital Admin state
   const [selectedHospId, setSelectedHospId] = useState(demoState.hospitals[0]?.id || '');
@@ -118,8 +137,9 @@ export default function WorkspacesPage() {
   } | null>(null);
   const [aiSummaryError, setAiSummaryError] = useState<string | null>(null);
 
-  // Platform Admin review notes
+  // Platform Admin review notes & feedback
   const [reviewerNotesMap, setReviewerNotesMap] = useState<Record<string, string>>({});
+  const [liveAdminNotice, setLiveAdminNotice] = useState<string | null>(null);
 
   // Doctor Derived Lists
   const docAppointments = useMemo(
@@ -186,52 +206,115 @@ export default function WorkspacesPage() {
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
-    if (!f) return;
-    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(f.type)) {
-      setVerStatusMsg('Only PDF, JPEG, or PNG medical registration certificates are permitted.');
+    if (!f) {
+      setVerFile(null);
+      setVerRawFile(null);
       return;
     }
-    if (f.size > 5 * 1024 * 1024) {
-      setVerStatusMsg('Certificate file must be 5 MB or smaller.');
+    const validation = validateSyntheticCertificateFile(f);
+    if (!validation.ok) {
+      setVerStatusMsg({ ok: false, text: validation.error });
+      setVerFile(null);
+      setVerRawFile(null);
       return;
     }
     setVerStatusMsg(null);
+    setVerRawFile(f);
     setVerFile({
       name: f.name,
-      mime: f.type as 'application/pdf' | 'image/jpeg' | 'image/png',
+      mime: validation.mimeType,
       size: f.size,
     });
   };
 
-  const handleSubmitVerification = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!verFile) {
-      setVerStatusMsg('Please attach a valid PDF/JPEG/PNG registration certificate.');
-      return;
-    }
-    const res = await submitDoctorVerification({
+  const buildVerificationInput = () => {
+    if (!verFile) return null;
+    return {
       fullName: verName,
       qualifications: verQuals,
       registrationNumber: verRegNo,
       issuingCouncil: verCouncil,
       specialisation: verSpec,
       hospitalAffiliation: verHosp,
-      experienceYears: verExp,
+      experienceYears: Number.isFinite(verExp) ? verExp : 0,
       consultationSchedule: verSched,
       certificateFileName: verFile.name,
       certificateMimeType: verFile.mime,
       certificateSizeBytes: verFile.size,
-    });
+    };
+  };
+
+  const handleSubmitVerification = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const input = buildVerificationInput();
+    if (!input) {
+      setVerStatusMsg({
+        ok: false,
+        text: 'Please attach a valid synthetic PDF/JPEG/PNG document (≤ 5 MB).',
+      });
+      return;
+    }
+    setVerSubmitting(true);
+    const res = await submitDemoDoctorVerification(input, verRawFile);
+    setVerSubmitting(false);
     if (res.ok) {
-      setVerStatusMsg(
-        'Submitted with status "submitted". Never auto-verified — Platform Admin review is required before public booking activation.'
-      );
+      setVerStatusMsg({
+        ok: true,
+        text: 'Saved to local Demo Review Queue with status "submitted" (IndexedDB preview attached). Never auto-verified — Platform Admin review is required.',
+      });
       setVerName('');
       setVerRegNo('');
       setVerFile(null);
+      setVerRawFile(null);
     } else {
-      setVerStatusMsg(res.error || 'Submission failed.');
+      setVerStatusMsg({ ok: false, text: res.error || 'Demo submission failed.' });
     }
+  };
+
+  const handleSubmitLiveMetadata = async () => {
+    const input = buildVerificationInput();
+    if (!input) {
+      setVerStatusMsg({
+        ok: false,
+        text: 'Attach a valid synthetic document first to record its filename, MIME type, and byte size metadata.',
+      });
+      return;
+    }
+    if (!verName.trim() || !verRegNo.trim()) {
+      setVerStatusMsg({
+        ok: false,
+        text: 'Please fill in Doctor Full Name and Registration Number before submitting.',
+      });
+      return;
+    }
+    setVerSubmitting(true);
+    const res = await submitLiveDoctorVerification(input);
+    setVerSubmitting(false);
+    if (res.ok) {
+      setVerStatusMsg({
+        ok: true,
+        text: 'Live credential metadata saved to Firestore with status "submitted" (no binary file uploaded to Storage). Requires an authorized /admins/{uid} reviewer.',
+      });
+      setVerName('');
+      setVerRegNo('');
+      setVerFile(null);
+      setVerRawFile(null);
+    } else {
+      setVerStatusMsg({ ok: false, text: res.error || 'Live Firestore submission failed.' });
+    }
+  };
+
+  const handleOpenPreview = async (verificationId: string) => {
+    setPreviewLoading(true);
+    setPreviewError(null);
+    const cert = await loadDemoCertificate(verificationId);
+    setPreviewLoading(false);
+    if (!cert) {
+      setPreviewError('No local synthetic document preview is stored in this browser for this submission.');
+      setPreviewCert(null);
+      return;
+    }
+    setPreviewCert(cert);
   };
 
   const handleWalkInSubmit = (e: React.FormEvent) => {
@@ -307,17 +390,17 @@ export default function WorkspacesPage() {
   return (
     <div className="space-y-6">
       {/* Header & Role Tabs */}
-      <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-        <div>
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+        <div className="max-w-2xl">
           <h1 className="text-2xl font-display font-bold text-slate-900 dark:text-white">
             Operational Role Workspaces (Demo Sandbox)
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-            Isolated demonstration dashboards for Doctor queue control, Hospital Admin triage/forecasting, and Platform Admin credential verification.
+            Isolated demonstration dashboards for Doctor queue control, Hospital Admin triage/forecasting, and Platform Admin credential verification. Demo edits sync across tabs in this browser only.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
           {[
             { id: 'doctor' as const, label: 'Doctor Workspace' },
             { id: 'hospital_admin' as const, label: 'Hospital Admin' },
@@ -327,7 +410,7 @@ export default function WorkspacesPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors ${
+              className={`px-3.5 py-2 text-xs font-semibold rounded-lg border whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'bg-teal-700 text-white border-teal-700'
                   : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -602,43 +685,51 @@ export default function WorkspacesPage() {
                   <MessageSquare className="w-4 h-4 text-teal-700 dark:text-teal-400" />
                   <span>Reply to Queued Patient</span>
                 </h3>
-                <select
-                  value={docReplyConvId || (docAppointments[0] ? `conv_${docAppointments[0].id}` : '')}
-                  onChange={(e) => setDocReplyConvId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
-                >
-                  {docAppointments.map((a) => (
-                    <option key={a.id} value={`conv_${a.id}`}>
-                      {a.token} · {a.patientName}
-                    </option>
-                  ))}
-                </select>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const conv = docReplyConvId || (docAppointments[0] ? `conv_${docAppointments[0].id}` : '');
-                    if (!conv || !docReplyText.trim()) return;
-                    sendChatMessage(conv, docReplyText, 'doctor');
-                    setDocReplyText('');
-                    setDoctorNotice('Reply delivered to patient appointment thread.');
-                  }}
-                  className="flex gap-2"
-                >
-                  <input
-                    type="text"
-                    value={docReplyText}
-                    onChange={(e) => setDocReplyText(e.target.value)}
-                    placeholder="Send delay update or prep note..."
-                    className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
-                  />
-                  <button
-                    type="submit"
-                    className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-700 text-white"
-                  >
-                    <Send className="w-3 h-3" />
-                    <span>Send</span>
-                  </button>
-                </form>
+                {docAppointments.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No active or upcoming appointments assigned to this clinician yet.
+                  </p>
+                ) : (
+                  <>
+                    <select
+                      value={docReplyConvId || `conv_${docAppointments[0].id}`}
+                      onChange={(e) => setDocReplyConvId(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                    >
+                      {docAppointments.map((a) => (
+                        <option key={a.id} value={`conv_${a.id}`}>
+                          {a.token} · {a.patientName}
+                        </option>
+                      ))}
+                    </select>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const conv = docReplyConvId || `conv_${docAppointments[0].id}`;
+                        if (!conv || !docReplyText.trim()) return;
+                        sendChatMessage(conv, docReplyText, 'doctor');
+                        setDocReplyText('');
+                        setDoctorNotice('Reply delivered to patient appointment thread.');
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={docReplyText}
+                        onChange={(e) => setDocReplyText(e.target.value)}
+                        placeholder="Send delay update or prep note..."
+                        className="flex-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold rounded-lg bg-teal-700 text-white"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Send</span>
+                      </button>
+                    </form>
+                  </>
+                )}
               </div>
 
               {/* Doctor Credential Verification Onboarding */}
@@ -649,8 +740,11 @@ export default function WorkspacesPage() {
                     Doctor Credential Verification Onboarding
                   </h3>
                 </div>
+                <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-950 dark:text-amber-200">
+                  Demonstration verification only. Use synthetic documents. Do not upload real medical certificates or confidential information.
+                </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Submit medical council registration and certificate (PDF/JPEG/PNG ≤ 5MB). Uploads remain unverified until Platform Admin approval.
+                  Attach a synthetic PDF, JPEG, or PNG (≤ 5 MB). Stored in browser-local IndexedDB for Demo Platform Admin inspection — never auto-verified and never uploaded to Firebase Storage.
                 </p>
                 <form onSubmit={handleSubmitVerification} className="space-y-2.5 text-xs">
                   <input
@@ -665,7 +759,7 @@ export default function WorkspacesPage() {
                     <input
                       type="text"
                       required
-                      placeholder="Registration No. (e.g. MP-29104)"
+                      placeholder="Registration No. (e.g. MP-29104-DEMO)"
                       value={verRegNo}
                       onChange={(e) => setVerRegNo(e.target.value)}
                       className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5"
@@ -696,7 +790,10 @@ export default function WorkspacesPage() {
                       min={0}
                       max={60}
                       value={verExp}
-                      onChange={(e) => setVerExp(Number(e.target.value))}
+                      onChange={(e) => {
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val)) setVerExp(Math.max(0, Math.min(75, val)));
+                      }}
                       placeholder="Years exp"
                       className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-1.5 tabular-nums"
                     />
@@ -727,7 +824,7 @@ export default function WorkspacesPage() {
                   />
                   <label className="block">
                     <span className="text-slate-600 dark:text-slate-300 block mb-1">
-                      Medical Registration Certificate (PDF/JPG/PNG, max 5MB)
+                      Synthetic Registration Document (PDF/JPG/PNG, max 5 MB)
                     </span>
                     <input
                       type="file"
@@ -736,15 +833,41 @@ export default function WorkspacesPage() {
                       className="w-full text-xs file:mr-3 file:py-1 file:px-3 file:rounded-md file:border-0 file:bg-slate-200 dark:file:bg-slate-800 file:text-slate-800 dark:file:text-slate-200"
                     />
                   </label>
-                  {verStatusMsg && (
-                    <p className="text-xs text-teal-800 dark:text-teal-300">{verStatusMsg}</p>
+                  {verFile && (
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Attached locally: <span className="font-mono">{verFile.name}</span> ({Math.max(1, Math.round(verFile.size / 1024))} KB)
+                    </p>
                   )}
-                  <button
-                    type="submit"
-                    className="w-full py-2 font-semibold rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900"
-                  >
-                    Submit Credentials for Admin Review
-                  </button>
+                  {verStatusMsg && (
+                    <p
+                      className={`text-xs ${
+                        verStatusMsg.ok
+                          ? 'text-teal-800 dark:text-teal-300'
+                          : 'text-red-700 dark:text-red-300'
+                      }`}
+                    >
+                      {verStatusMsg.text}
+                    </p>
+                  )}
+                  <div className="space-y-2">
+                    <button
+                      type="submit"
+                      disabled={verSubmitting}
+                      className="w-full py-2 font-semibold rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 disabled:opacity-50"
+                    >
+                      {verSubmitting ? 'Submitting...' : 'Submit to Demo Review Queue'}
+                    </button>
+                    {firebaseUser && (
+                      <button
+                        type="button"
+                        disabled={verSubmitting}
+                        onClick={handleSubmitLiveMetadata}
+                        className="w-full py-2 font-semibold rounded-lg border border-teal-700 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 disabled:opacity-50"
+                      >
+                        Submit Metadata to Live Firestore (No File Upload)
+                      </button>
+                    )}
+                  </div>
                 </form>
               </div>
 
@@ -924,28 +1047,34 @@ export default function WorkspacesPage() {
                 <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white">
                   Hospital Queue & Staff Clinical Priority Controls
                 </h2>
-                <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                  {hospQueue.map((q) => (
-                    <div key={q.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div>
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          <span className="font-mono">{q.token}</span> · {q.patientNameForStaff}
+                {hospQueue.length === 0 ? (
+                  <p className="text-slate-500 dark:text-slate-400">
+                    No patients currently queued at {activeHospital.name}.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {hospQueue.map((q) => (
+                      <div key={q.id} className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            <span className="font-mono">{q.token}</span> · {q.patientNameForStaff}
+                          </div>
+                          <div className="text-slate-500 dark:text-slate-400">
+                            {q.department} · Urgency: {q.urgencyLevel.replace('_', ' ')}
+                            {q.isWalkIn ? ' · Walk-in' : ''}
+                          </div>
                         </div>
-                        <div className="text-slate-500 dark:text-slate-400">
-                          {q.department} · Urgency: {q.urgencyLevel.replace('_', ' ')}
-                          {q.isWalkIn ? ' · Walk-in' : ''}
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setPriorityTargetId(q.id)}
+                          className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-teal-600 font-medium self-start sm:self-auto"
+                        >
+                          Confirm / Adjust Priority
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setPriorityTargetId(q.id)}
-                        className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 hover:border-teal-600 font-medium self-start sm:self-auto"
-                      >
-                        Confirm / Adjust Priority
-                      </button>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
 
                 {priorityTargetId && (
                   <form
@@ -1021,8 +1150,11 @@ export default function WorkspacesPage() {
                       max={60}
                       value={baseHourlyDemand}
                       onChange={(e) => {
-                        setBaseHourlyDemand(Number(e.target.value));
-                        markTourStepDone(11);
+                        const val = Number(e.target.value);
+                        if (Number.isFinite(val)) {
+                          setBaseHourlyDemand(Math.max(4, Math.min(80, val)));
+                          markTourStepDone(11);
+                        }
                       }}
                       aria-label="Base hourly arrival demand"
                       className="w-16 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 tabular-nums"
@@ -1115,21 +1247,25 @@ export default function WorkspacesPage() {
                 <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white">
                   Queue & Triage Audit Trail
                 </h2>
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-56 overflow-y-auto">
-                  {demoState.auditLogs.map((ev) => (
-                    <div key={ev.id} className="py-2 space-y-0.5">
-                      <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
-                        <span>
-                          {ev.action} · <span className="font-mono">{ev.targetToken}</span>
-                        </span>
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                          {new Date(ev.timestampIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                {demoState.auditLogs.length === 0 ? (
+                  <p className="text-slate-500 dark:text-slate-400">No audit events recorded yet.</p>
+                ) : (
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-56 overflow-y-auto">
+                    {demoState.auditLogs.map((ev) => (
+                      <div key={ev.id} className="py-2 space-y-0.5">
+                        <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
+                          <span>
+                            {ev.action} · <span className="font-mono">{ev.targetToken}</span>
+                          </span>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {new Date(ev.timestampIso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300">{ev.reason}</p>
                       </div>
-                      <p className="text-slate-600 dark:text-slate-300">{ev.reason}</p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1139,108 +1275,217 @@ export default function WorkspacesPage() {
       {/* ==================== PLATFORM ADMIN CONSOLE ==================== */}
       {activeTab === 'platform_admin' && (
         <div className="space-y-6">
+          <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-200">
+            Demonstration verification queue only. Previewed documents are synthetic local browser attachments stored in IndexedDB—real medical certificates or sensitive records must not be uploaded.
+          </div>
+
+          {previewError && (
+            <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between">
+              <span>{previewError}</span>
+              <button type="button" onClick={() => setPreviewError(null)} className="underline ml-4">
+                Dismiss
+              </button>
+            </div>
+          )}
+
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             {/* Doctor Verification Review Queue */}
-            <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                  <ClipboardCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
-                  <span>Doctor Verification Review Queue</span>
-                </h2>
-                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                  {demoState.verifications.length} submissions
-                </span>
+            <div className="lg:col-span-7 space-y-6">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                    <ClipboardCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+                    <span>Demo Doctor Verification Review Queue</span>
+                  </h2>
+                  <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                    {demoState.verifications.length} submissions
+                  </span>
+                </div>
+
+                {demoState.verifications.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No demonstration credential submissions pending review.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                    {demoState.verifications.map((ver) => (
+                      <div key={ver.id} className="py-3.5 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <span className="font-semibold text-sm text-slate-900 dark:text-white">
+                              {ver.fullName}
+                            </span>{' '}
+                            <span className="text-slate-500 dark:text-slate-400">
+                              · {ver.specialisation} · {ver.registrationNumber}
+                            </span>
+                          </div>
+                          <span className="font-semibold capitalize text-teal-800 dark:text-teal-300">
+                            {ver.status.replace('_', ' ')}
+                          </span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          {ver.qualifications} · {ver.issuingCouncil} · {ver.hospitalAffiliation} · Certificate:{' '}
+                          <span className="font-mono">{ver.certificateFileName}</span>
+                        </p>
+                        {ver.reviewerNotes && (
+                          <p className="text-slate-500 dark:text-slate-400">Notes: {ver.reviewerNotes}</p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2 pt-1">
+                          {(ver.hasLocalAttachment || ver.id === 'ver_demo_pending_1') && (
+                            <button
+                              type="button"
+                              disabled={previewLoading}
+                              onClick={() => handleOpenPreview(ver.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-teal-600 text-teal-800 dark:text-teal-300 hover:bg-teal-50 dark:hover:bg-teal-950/40 font-medium"
+                            >
+                              <Eye className="w-3 h-3" />
+                              <span>Preview Synthetic Doc</span>
+                            </button>
+                          )}
+                          <input
+                            type="text"
+                            placeholder="Reviewer notes..."
+                            value={reviewerNotesMap[ver.id] || ''}
+                            onChange={(e) =>
+                              setReviewerNotesMap((p) => ({ ...p, [ver.id]: e.target.value }))
+                            }
+                            className="flex-1 min-w-[160px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              reviewDoctorVerification(
+                                ver.id,
+                                'under_review',
+                                reviewerNotesMap[ver.id] || 'Credentials under manual inspection.'
+                              )
+                            }
+                            className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700"
+                          >
+                            Under Review
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              reviewDoctorVerification(
+                                ver.id,
+                                'verified',
+                                reviewerNotesMap[ver.id] || 'Medical registration certificate verified.'
+                              )
+                            }
+                            className="px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold"
+                          >
+                            Verify
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              reviewDoctorVerification(
+                                ver.id,
+                                'rejected',
+                                reviewerNotesMap[ver.id] || 'Registration number mismatch.'
+                              )
+                            }
+                            className="px-2.5 py-1 rounded border border-red-300 text-red-700 dark:text-red-300"
+                          >
+                            Reject
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              reviewDoctorVerification(
+                                ver.id,
+                                'suspended',
+                                reviewerNotesMap[ver.id] || 'Temporarily suspended pending audit.'
+                              )
+                            }
+                            className="px-2.5 py-1 rounded border border-amber-300 text-amber-800 dark:text-amber-300"
+                          >
+                            Suspend
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                {demoState.verifications.map((ver) => (
-                  <div key={ver.id} className="py-3.5 space-y-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <span className="font-semibold text-sm text-slate-900 dark:text-white">
-                          {ver.fullName}
-                        </span>{' '}
-                        <span className="text-slate-500 dark:text-slate-400">
-                          · {ver.specialisation} · {ver.registrationNumber}
-                        </span>
-                      </div>
-                      <span className="font-semibold capitalize text-teal-800 dark:text-teal-300">
-                        {ver.status.replace('_', ' ')}
-                      </span>
-                    </div>
-                    <p className="text-slate-600 dark:text-slate-300">
-                      {ver.qualifications} · {ver.issuingCouncil} · {ver.hospitalAffiliation} · Certificate:{' '}
-                      <span className="font-mono">{ver.certificateFileName}</span>
-                    </p>
-                    {ver.reviewerNotes && (
-                      <p className="text-slate-500 dark:text-slate-400">Notes: {ver.reviewerNotes}</p>
-                    )}
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <input
-                        type="text"
-                        placeholder="Reviewer notes..."
-                        value={reviewerNotesMap[ver.id] || ''}
-                        onChange={(e) =>
-                          setReviewerNotesMap((p) => ({ ...p, [ver.id]: e.target.value }))
-                        }
-                        className="flex-1 min-w-[180px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          reviewDoctorVerification(
-                            ver.id,
-                            'under_review',
-                            reviewerNotesMap[ver.id] || 'Credentials under manual inspection.'
-                          )
-                        }
-                        className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700"
-                      >
-                        Under Review
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          reviewDoctorVerification(
-                            ver.id,
-                            'verified',
-                            reviewerNotesMap[ver.id] || 'Medical registration certificate verified.'
-                          )
-                        }
-                        className="px-2.5 py-1 rounded bg-emerald-700 text-white font-semibold"
-                      >
-                        Verify
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          reviewDoctorVerification(
-                            ver.id,
-                            'rejected',
-                            reviewerNotesMap[ver.id] || 'Registration number mismatch.'
-                          )
-                        }
-                        className="px-2.5 py-1 rounded border border-red-300 text-red-700 dark:text-red-300"
-                      >
-                        Reject
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          reviewDoctorVerification(
-                            ver.id,
-                            'suspended',
-                            reviewerNotesMap[ver.id] || 'Temporarily suspended pending audit.'
-                          )
-                        }
-                        className="px-2.5 py-1 rounded border border-amber-300 text-amber-800 dark:text-amber-300"
-                      >
-                        Suspend
-                      </button>
-                    </div>
+              {/* Isolated Live Firestore Verification Queue (Authenticated Only) */}
+              {firebaseUser && (
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="text-base font-display font-semibold text-slate-900 dark:text-white">
+                      Live Authenticated Credential Submissions (Firestore)
+                    </h2>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {isFirestoreAdmin ? 'Authorized /admins/{uid}' : 'Applicant Read-Only View'}
+                    </span>
                   </div>
-                ))}
-              </div>
+                  {liveAdminNotice && (
+                    <p className="text-teal-800 dark:text-teal-300">{liveAdminNotice}</p>
+                  )}
+                  {liveVerifications.length === 0 ? (
+                    <p className="text-slate-500 dark:text-slate-400">
+                      No live Firestore verification metadata submissions found for this account.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {liveVerifications.map((lv) => (
+                        <div key={lv.id} className="py-3 space-y-1.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-slate-900 dark:text-white">
+                              {lv.fullName} · {lv.specialisation} ({lv.registrationNumber})
+                            </span>
+                            <span className="capitalize font-semibold text-teal-800 dark:text-teal-300">
+                              {lv.status.replace('_', ' ')}
+                            </span>
+                          </div>
+                          <p className="text-slate-600 dark:text-slate-300">
+                            {lv.qualifications} · {lv.hospitalAffiliation} · Metadata: <span className="font-mono">{lv.certificateFileName}</span>
+                          </p>
+                          {lv.reviewerNotes && (
+                            <p className="text-slate-500 dark:text-slate-400">Notes: {lv.reviewerNotes}</p>
+                          )}
+                          {isFirestoreAdmin && (
+                            <div className="flex flex-wrap items-center gap-2 pt-1">
+                              <input
+                                type="text"
+                                placeholder="Live reviewer notes..."
+                                value={reviewerNotesMap[lv.id] || ''}
+                                onChange={(e) =>
+                                  setReviewerNotesMap((p) => ({ ...p, [lv.id]: e.target.value }))
+                                }
+                                className="flex-1 min-w-[160px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1"
+                              />
+                              {(['under_review', 'verified', 'rejected', 'suspended'] as const).map((dec) => (
+                                <button
+                                  key={dec}
+                                  type="button"
+                                  onClick={async () => {
+                                    const res = await reviewLiveDoctorVerification(
+                                      lv.id,
+                                      dec,
+                                      reviewerNotesMap[lv.id] || `Marked ${dec}`
+                                    );
+                                    setLiveAdminNotice(
+                                      res.ok
+                                        ? `Live submission updated to "${dec}".`
+                                        : res.error || 'Update denied by Firestore rules.'
+                                    );
+                                  }}
+                                  className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 capitalize"
+                                >
+                                  {dec.replace('_', ' ')}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Review Moderation & Governance Audit Log */}
@@ -1289,21 +1534,103 @@ export default function WorkspacesPage() {
                   <ShieldCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" />
                   <span>Platform Governance Audit Trail</span>
                 </h2>
-                <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-64 overflow-y-auto">
-                  {demoState.auditLogs.map((ev) => (
-                    <div key={ev.id} className="py-2">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {ev.action} · <span className="font-mono">{ev.targetToken}</span>
+                {demoState.auditLogs.length === 0 ? (
+                  <p className="text-slate-500 dark:text-slate-400">No audit entries yet.</p>
+                ) : (
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 max-h-64 overflow-y-auto">
+                    {demoState.auditLogs.map((ev) => (
+                      <div key={ev.id} className="py-2">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {ev.action} · <span className="font-mono">{ev.targetToken}</span>
+                        </div>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          {ev.actorName}: {ev.reason}
+                        </p>
                       </div>
-                      <p className="text-slate-600 dark:text-slate-300">
-                        {ev.actorName}: {ev.reason}
-                      </p>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </section>
+        </div>
+      )}
+
+      {/* Synthetic Certificate Preview Modal (IndexedDB Local Only) */}
+      {previewCert && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cert-preview-title"
+          className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl max-w-2xl w-full p-5 space-y-4">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-xs font-medium text-teal-700 dark:text-teal-400">
+                  Browser-Local Synthetic Document Preview (IndexedDB)
+                </p>
+                <h2 id="cert-preview-title" className="text-base font-display font-bold text-slate-900 dark:text-white">
+                  {previewCert.fileName}
+                </h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {previewCert.mimeType} · {Math.max(1, Math.round(previewCert.sizeBytes / 1024))} KB
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewCert(null)}
+                aria-label="Close certificate preview"
+                className="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-950 overflow-hidden max-h-[65vh] flex items-center justify-center">
+              {previewCert.mimeType.startsWith('image/') ? (
+                <img
+                  src={previewCert.dataUrl}
+                  alt={`Synthetic certificate ${previewCert.fileName}`}
+                  className="max-h-[60vh] w-auto object-contain"
+                />
+              ) : (
+                <object
+                  data={previewCert.dataUrl}
+                  type="application/pdf"
+                  className="w-full h-[55vh]"
+                >
+                  <div className="p-6 text-center text-xs text-slate-600 dark:text-slate-300 space-y-2">
+                    <p>Inline PDF preview is not supported by this browser viewer.</p>
+                    <a
+                      href={previewCert.dataUrl}
+                      download={previewCert.fileName}
+                      className="inline-block px-3 py-1.5 rounded-lg bg-teal-700 text-white font-semibold"
+                    >
+                      Download Synthetic PDF
+                    </a>
+                  </div>
+                </object>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <a
+                href={previewCert.dataUrl}
+                download={previewCert.fileName}
+                className="text-teal-700 dark:text-teal-400 underline"
+              >
+                Download Local File
+              </a>
+              <button
+                type="button"
+                onClick={() => setPreviewCert(null)}
+                className="px-4 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold"
+              >
+                Close Preview
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

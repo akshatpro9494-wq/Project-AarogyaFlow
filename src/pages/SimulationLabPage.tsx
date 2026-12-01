@@ -73,6 +73,13 @@ export default function SimulationLabPage() {
     setIsPlaying(false);
   };
 
+  const updateParam = (key: keyof SimulationParams, raw: string) => {
+    const val = Number(raw);
+    if (Number.isFinite(val)) {
+      setParams((prev) => ({ ...prev, [key]: val }));
+    }
+  };
+
   const metricRows = [
     {
       label: 'Average Waiting Time (min)',
@@ -111,9 +118,21 @@ export default function SimulationLabPage() {
       unit: ' pts',
     },
     {
-      label: 'Total Patients Served',
+      label: 'Total Patients Served (Completed + Active)',
       base: result.baseline.totalServed,
       af: result.aarogya.totalServed,
+      unit: '',
+    },
+    {
+      label: 'Consultations Completed',
+      base: result.baseline.totalCompleted,
+      af: result.aarogya.totalCompleted,
+      unit: '',
+    },
+    {
+      label: 'In Consultation at Horizon End',
+      base: result.baseline.inConsultationAtEnd,
+      af: result.aarogya.inConsultationAtEnd,
       unit: '',
     },
     {
@@ -240,7 +259,7 @@ export default function SimulationLabPage() {
               <input
                 type="number"
                 value={params.seed}
-                onChange={(e) => setParams({ ...params, seed: Number(e.target.value) })}
+                onChange={(e) => updateParam('seed', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -251,7 +270,7 @@ export default function SimulationLabPage() {
                 min={30}
                 max={400}
                 value={params.patientArrivalsCount}
-                onChange={(e) => setParams({ ...params, patientArrivalsCount: Number(e.target.value) })}
+                onChange={(e) => updateParam('patientArrivalsCount', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -262,7 +281,7 @@ export default function SimulationLabPage() {
                 min={1}
                 max={15}
                 value={params.numDoctors}
-                onChange={(e) => setParams({ ...params, numDoctors: Number(e.target.value) })}
+                onChange={(e) => updateParam('numDoctors', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -273,7 +292,7 @@ export default function SimulationLabPage() {
                 min={1}
                 max={6}
                 value={params.numHospitals}
-                onChange={(e) => setParams({ ...params, numHospitals: Number(e.target.value) })}
+                onChange={(e) => updateParam('numHospitals', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -284,7 +303,7 @@ export default function SimulationLabPage() {
                 min={1}
                 max={8}
                 value={params.registrationCounters}
-                onChange={(e) => setParams({ ...params, registrationCounters: Number(e.target.value) })}
+                onChange={(e) => updateParam('registrationCounters', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -295,7 +314,7 @@ export default function SimulationLabPage() {
                 min={5}
                 max={30}
                 value={params.avgConsultMinutes}
-                onChange={(e) => setParams({ ...params, avgConsultMinutes: Number(e.target.value) })}
+                onChange={(e) => updateParam('avgConsultMinutes', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -306,7 +325,7 @@ export default function SimulationLabPage() {
                 min={0}
                 max={100}
                 value={params.walkInPercentage}
-                onChange={(e) => setParams({ ...params, walkInPercentage: Number(e.target.value) })}
+                onChange={(e) => updateParam('walkInPercentage', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -317,7 +336,7 @@ export default function SimulationLabPage() {
                 min={0}
                 max={100}
                 value={params.virtualQueueAdoptionPct}
-                onChange={(e) => setParams({ ...params, virtualQueueAdoptionPct: Number(e.target.value) })}
+                onChange={(e) => updateParam('virtualQueueAdoptionPct', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -329,7 +348,7 @@ export default function SimulationLabPage() {
                 min={0.7}
                 max={1.8}
                 value={params.demandSurgeMultiplier}
-                onChange={(e) => setParams({ ...params, demandSurgeMultiplier: Number(e.target.value) })}
+                onChange={(e) => updateParam('demandSurgeMultiplier', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>
@@ -340,7 +359,7 @@ export default function SimulationLabPage() {
                 min={0}
                 max={8}
                 value={params.emergencyInterruptions}
-                onChange={(e) => setParams({ ...params, emergencyInterruptions: Number(e.target.value) })}
+                onChange={(e) => updateParam('emergencyInterruptions', e.target.value)}
                 className="w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 tabular-nums"
               />
             </label>

@@ -47,9 +47,21 @@ export function generateDepartmentForecast(params: {
   recommendations: ResourceRecommendation[];
   peakHour: string;
 } {
-  const { baseHourlyDemand, activeDoctors, avgConsultMinutes, dayType, registrationCounters } = params;
+  const baseHourlyDemand = Number.isFinite(params.baseHourlyDemand)
+    ? Math.max(1, Math.min(200, params.baseHourlyDemand))
+    : 18;
+  const activeDoctors = Number.isFinite(params.activeDoctors)
+    ? Math.max(1, Math.min(50, Math.floor(params.activeDoctors)))
+    : 1;
+  const avgConsultMinutes = Number.isFinite(params.avgConsultMinutes)
+    ? Math.max(4, Math.min(60, params.avgConsultMinutes))
+    : 10;
+  const registrationCounters = Number.isFinite(params.registrationCounters)
+    ? Math.max(1, Math.min(20, Math.floor(params.registrationCounters)))
+    : 1;
+  const { dayType } = params;
   const dayFactor = dayType === 'weekday' ? 1.0 : dayType === 'saturday' ? 1.12 : 0.45;
-  const capacityPerHour = Math.max(1, Math.floor((60 / Math.max(4, avgConsultMinutes)) * activeDoctors));
+  const capacityPerHour = Math.max(1, Math.floor((60 / avgConsultMinutes) * activeDoctors));
   const counterCapacityPerHour = Math.max(1, registrationCounters * 18);
 
   const points: HourlyForecastPoint[] = Object.entries(JABALPUR_OPD_CURVE).map(([hStr, mult]) => {
