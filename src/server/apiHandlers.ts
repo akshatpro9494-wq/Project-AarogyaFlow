@@ -1,6 +1,6 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import { z } from 'zod';
-import { SPECIALITIES } from '../data/jabalpurDirectory';
+import { SPECIALITIES } from '../data/jabalpurDirectory.js';
 
 // Simple per-IP sliding window rate limiter for AI & Places endpoints
 const rateLimitMap = new Map<string, number[]>();

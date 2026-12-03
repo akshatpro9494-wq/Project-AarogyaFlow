@@ -1,5 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { ApiResult } from './apiHandlers';
+import type { ApiResult } from './apiHandlers.js';
 
 export interface VercelRequestLike extends IncomingMessage {
   body?: unknown;
@@ -24,13 +24,11 @@ export function getClientIp(req: IncomingMessage): string {
 
 export async function readJsonBody(req: VercelRequestLike): Promise<unknown> {
   if (req.body !== undefined) {
-    if (typeof req.body === 'string') {
-      try {
-        return JSON.parse(req.body);
-      } catch {
-        return {};
-      }
+    if (typeof req.body === 'string' || Buffer.isBuffer(req.body)) {
+      if (Buffer.byteLength(req.body) > 262_144) throw new Error('Request payload too large');
+      return JSON.parse(req.body.toString());
     }
+    if (Buffer.byteLength(JSON.stringify(req.body)) > 262_144) throw new Error('Request payload too large');
     return req.body;
   }
 
@@ -45,11 +43,7 @@ export async function readJsonBody(req: VercelRequestLike): Promise<unknown> {
     chunks.push(buf);
   }
   if (chunks.length === 0) return {};
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
-  } catch {
-    return {};
-  }
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
 export function sendApiResult(res: VercelResponseLike, result: ApiResult): void {

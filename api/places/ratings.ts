@@ -1,14 +1,14 @@
-import { handlePlacesRatings } from '../../src/server/apiHandlers';
+import { handlePlacesRatings } from '../../src/server/apiHandlers.js';
 import {
   getClientIp,
   sendApiResult,
-  VercelRequestLike,
-  VercelResponseLike,
-} from '../../src/server/vercelAdapter';
+  type VercelRequestLike,
+  type VercelResponseLike,
+} from '../../src/server/vercelAdapter.js';
 
 export default async function handler(req: VercelRequestLike, res: VercelResponseLike) {
   if (req.method !== 'GET') {
-    sendApiResult(res, { status: 405, body: { error: 'Method not allowed' } });
+    sendApiResult(res, { status: 405, headers: { Allow: 'GET' }, body: { error: 'Method not allowed' } });
     return;
   }
   const url = new URL(req.url || '/', 'http://localhost');
